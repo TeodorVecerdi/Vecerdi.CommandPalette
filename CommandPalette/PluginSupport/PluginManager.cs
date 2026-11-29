@@ -13,8 +13,7 @@ internal static class PluginManager {
         s_Plugins.Add(plugin);
 
         if (plugin is IPluginSettingsProvider settingsProvider) {
-            var settings = PluginSettingsManager.GetOrCreateSettings(plugin, settingsProvider.SettingsType);
-            PluginSettingsManager.RegisterSettingsProvider(settingsProvider, settings);
+            PluginSettingsManager.Register(settingsProvider);
         }
     }
 

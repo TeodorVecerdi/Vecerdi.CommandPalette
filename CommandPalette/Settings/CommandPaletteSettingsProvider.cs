@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -106,11 +107,12 @@ public class CommandPaletteSettingsProvider : SettingsProvider {
                 },
             });
 
-            foreach ((var provider, var existingSettings) in PluginSettingsManager.Settings) {
+            // A snapshot: re-registering a provider below writes to the dictionary.
+            foreach ((var provider, var existingSettings) in PluginSettingsManager.Settings.ToList()) {
                 var settingsInstance = existingSettings;
                 if (settingsInstance == null) {
-                    settingsInstance = PluginSettingsManager.GetOrCreateSettings(provider as IPlugin, provider.SettingsType);
-                    PluginSettingsManager.RegisterSettingsProvider(provider, settingsInstance);
+                    PluginSettingsManager.Register(provider);
+                    settingsInstance = PluginSettingsManager.Settings[provider];
                 }
 
                 var pluginSerializedSettings = new SerializedObject(settingsInstance);

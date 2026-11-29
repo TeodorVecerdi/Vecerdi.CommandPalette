@@ -8,7 +8,8 @@ using Vecerdi.CommandPalette.Math.Settings;
 
 namespace Vecerdi.CommandPalette.Math.Helpers;
 
-public class MathEngine(MathPluginSettings settings) {
+// Settings are read on use: during an import the palette hands out a default that it replaces once the settings asset loads.
+public class MathEngine(Func<MathPluginSettings> getSettings) {
     private readonly Engine m_MagesEngine = new(new Configuration {
         Scope = new Dictionary<string, object> {
             { "e", System.Math.E }, // e is not contained in the default mages engine
@@ -40,10 +41,10 @@ public class MathEngine(MathPluginSettings settings) {
         }
 
         var decimalResult = Convert.ToDecimal(result, cultureInfo);
-        var roundedResult = Round(decimalResult, settings.DisplayDecimalPlaces);
+        var roundedResult = Round(decimalResult, getSettings().DisplayDecimalPlaces);
 
         return new CalculateResult {
-            Result = Round(decimalResult, settings.CopyDecimalPlaces),
+            Result = Round(decimalResult, getSettings().CopyDecimalPlaces),
             RoundedResult = roundedResult,
         };
     }

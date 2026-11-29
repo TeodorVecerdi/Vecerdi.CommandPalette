@@ -1,11 +1,18 @@
 ﻿using System.IO;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
+using Vecerdi.CommandPalette.PluginSupport;
 using Vecerdi.CommandPalette.Resource;
 
 namespace Vecerdi.CommandPalette.Settings;
 
+[NoAutoStaticsCleanup]
 public class CommandPaletteSettings : ScriptableObject {
+    private static CommandPaletteSettings? s_Fallback;
+    private static bool s_ResolveScheduled;
+    private static bool s_ResolveGaveUp;
+
     [SerializeField] private bool m_ClearSearchOnSelection = true;
 
     [SerializeField, Range(0, 8)]
@@ -60,10 +67,26 @@ public class CommandPaletteSettings : ScriptableObject {
         return "Assets/Settings/CommandPaletteSettings.asset";
     }
 
+    /// <summary>Whether the asset database may be written to: no import or script compilation is running.</summary>
+    internal static bool CanWriteAssets => !EditorApplication.isUpdating && !EditorApplication.isCompiling;
+
+    /// <summary>
+    /// Returns the settings asset, creating it only when no file exists and <see cref="CanWriteAssets"/> holds. Otherwise,
+    /// while the file can't be loaded (it isn't imported yet, as on the first open under a new Unity version, or it's broken)
+    /// or an import is running, returns an in-memory default and resolves again once the import is done. Creating the asset
+    /// then would overwrite a file that is merely unimported. The default is destroyed once the asset loads, so callers that
+    /// cache the result and re-fetch on null pick the asset up.
+    /// </summary>
     internal static CommandPaletteSettings GetOrCreateSettings() {
         var settings = AssetDatabase.LoadAssetAtPath<CommandPaletteSettings>(GetSettingsPath());
         if (settings != null) {
+            ReleaseFallback();
             return settings;
+        }
+
+        if (!CanWriteAssets || File.Exists(GetSettingsPath())) {
+            ScheduleResolve();
+            return GetFallback();
         }
 
         settings = CreateInstance<CommandPaletteSettings>();
@@ -74,8 +97,57 @@ public class CommandPaletteSettings : ScriptableObject {
         }
 
         AssetDatabase.CreateAsset(settings, GetSettingsPath());
-        AssetDatabase.SaveAssets();
+        AssetDatabase.SaveAssetIfDirty(settings);
+        ReleaseFallback();
         return settings;
+    }
+
+    internal static void ScheduleResolve() {
+        if (s_ResolveScheduled || s_ResolveGaveUp) {
+            return;
+        }
+
+        s_ResolveScheduled = true;
+        EditorApplication.delayCall += Resolve;
+    }
+
+    private static void Resolve() {
+        s_ResolveScheduled = false;
+        if (s_ResolveGaveUp) {
+            return;
+        }
+
+        if (!CanWriteAssets) {
+            ScheduleResolve();
+            return;
+        }
+
+        if (!EditorUtility.IsPersistent(GetOrCreateSettings())) {
+            // Idle, the file exists, and it still doesn't load: it's broken, not unimported. Keep the defaults and leave the
+            // file alone rather than retrying every editor tick.
+            s_ResolveGaveUp = true;
+            Debug.LogWarning($"Command Palette: {GetSettingsPath()} exists but can't be loaded, so the palette uses default settings until the next domain reload. Fix the file, or delete it to recreate it.");
+            return;
+        }
+
+        PluginSettingsManager.ResolvePending();
+    }
+
+    private static CommandPaletteSettings GetFallback() {
+        if (s_Fallback == null) {
+            s_Fallback = CreateInstance<CommandPaletteSettings>();
+            s_Fallback.hideFlags = HideFlags.DontSave;
+        }
+
+        return s_Fallback;
+    }
+
+    private static void ReleaseFallback() {
+        if (s_Fallback != null) {
+            DestroyImmediate(s_Fallback);
+        }
+
+        s_Fallback = null;
     }
 
     internal static SerializedObject GetSerializedSettings() {

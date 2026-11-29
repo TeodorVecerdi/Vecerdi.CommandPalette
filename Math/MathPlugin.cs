@@ -20,15 +20,13 @@ public partial class MathPlugin : IPlugin, IResourcePathProvider {
     private static void InitializePlugin() {
         s_Plugin = new MathPlugin();
         CommandPalette.RegisterPlugin(s_Plugin);
-        s_Settings = CommandPalette.GetSettings(s_Plugin);
-        s_Engine = new MathEngine(s_Settings);
+        s_Engine = new MathEngine(() => CommandPalette.GetSettings(s_Plugin));
     }
 
     public static IResourcePathProvider ResourcePathProvider => s_Plugin;
 
     private static MathPlugin s_Plugin = null!;
     private static MathEngine s_Engine = null!;
-    private static MathPluginSettings s_Settings = null!;
 
     public string Name => "Math Engine";
     public float PriorityMultiplier => 2.0f;
