@@ -23,7 +23,10 @@ public static class CommandPaletteDriver {
         IEnumerable<MethodInfo> methods = TypeCache.GetMethodsWithAttribute<CommandAttribute>();
 
         foreach (var method in methods) {
-            var attribute = method.GetCustomAttribute<CommandAttribute>();
+            if (method.GetCustomAttribute<CommandAttribute>() is not { } attribute) {
+                continue;
+            }
+
             var displayName = string.IsNullOrWhiteSpace(attribute.DisplayName) ? ObjectNames.NicifyVariableName(method.Name) : attribute.DisplayName!;
             var shortName = string.IsNullOrWhiteSpace(attribute.ShortName) ? GetShortName(ObjectNames.NicifyVariableName(displayName)) : attribute.ShortName!;
             MethodInfo? validationMethod = null;

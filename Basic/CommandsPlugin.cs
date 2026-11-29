@@ -45,7 +45,7 @@ public partial class CommandsPlugin : IPlugin, IResourcePathProvider {
 
             var count = 0;
             foreach (var entry in CommandPaletteDriver.CommandEntries) {
-                if (entry.ShowOnlyWhenSearching || (entry.ValidationMethod != null && !(bool)entry.ValidationMethod.Invoke(null, null))) {
+                if (entry.ShowOnlyWhenSearching || (entry.ValidationMethod != null && entry.ValidationMethod.Invoke(null, null) is not true)) {
                     continue;
                 }
 
@@ -60,7 +60,7 @@ public partial class CommandsPlugin : IPlugin, IResourcePathProvider {
             return results;
         }
 
-        var validCommands = CommandPaletteDriver.CommandEntries.Where(entry => entry.ValidationMethod == null || (bool)entry.ValidationMethod.Invoke(null, null)).ToList();
+        var validCommands = CommandPaletteDriver.CommandEntries.Where(entry => entry.ValidationMethod == null || entry.ValidationMethod.Invoke(null, null) is true).ToList();
 
         var resultsDisplayName = CommandPaletteScorer.ScoreResults(query.Text, Settings.SearchCutoff, validCommands.Select(entry => entry.DisplayName));
         var resultsShortName = CommandPaletteScorer.ScoreResults(query.Text, Settings.SearchCutoff, validCommands.Select(entry => entry.ShortName));
