@@ -39,7 +39,7 @@ public static class BracketHelper {
             }
         }
 
-        return !trailTest.Any();
+        return trailTest.Count == 0;
     }
 
     private static (TrailDirection direction, TrailType type) BracketTrail(char @char) {

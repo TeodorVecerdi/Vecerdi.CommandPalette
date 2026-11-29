@@ -5,7 +5,7 @@ using Vecerdi.CommandPalette.Core;
 namespace Vecerdi.CommandPalette.Basic.Attributes;
 
 [AttributeUsage(AttributeTargets.Method), MeansImplicitUse]
-public class CommandAttribute : Attribute {
+public sealed class CommandAttribute : Attribute {
     public string? DisplayName { get; set; }
     public string? ShortName { get; set; }
     public string? Description { get; set; }

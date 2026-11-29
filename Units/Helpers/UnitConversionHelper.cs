@@ -85,7 +85,7 @@ public static class UnitConversionHelper {
         if (!float.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
             return null;
 
-        var unit = match.Groups[2].Value.ToLower();
+        var unit = match.Groups[2].Value.ToLowerInvariant();
         return unit switch {
             "px" => new UnitConversion {
                 RemValue = value / remToPxRatio,

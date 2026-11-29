@@ -1,4 +1,5 @@
-﻿using UnityEditor;
+﻿using System;
+using UnityEditor;
 using UnityEngine;
 using Vecerdi.CommandPalette.Resource;
 
@@ -43,7 +44,8 @@ public struct IconResource {
     public static IconResource Parse(string? resource) {
         if (string.IsNullOrWhiteSpace(resource)) return default;
 
-        if (resource!.StartsWith("r:")) return FromBuiltinIcon(resource.Substring(2));
+        if (resource!.StartsWith("r:", StringComparison.Ordinal))
+            return FromBuiltinIcon(resource[2..]);
         return FromResource(resource);
     }
 
