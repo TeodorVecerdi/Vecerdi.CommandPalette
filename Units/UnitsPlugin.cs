@@ -18,13 +18,13 @@ public partial class UnitsPlugin : IPlugin, IResourcePathProvider {
     private static void InitializePlugin() {
         s_Plugin = new UnitsPlugin();
         CommandPalette.RegisterPlugin(s_Plugin);
-        s_Settings = CommandPalette.GetSettings(s_Plugin);
     }
 
     public static IResourcePathProvider ResourcePathProvider => s_Plugin;
 
     private static UnitsPlugin s_Plugin = null!;
-    private static UnitConversionSettings s_Settings = null!;
+    // Read on use: during an import the palette hands out a default that it replaces once the settings asset loads.
+    private static UnitConversionSettings Settings => CommandPalette.GetSettings(s_Plugin);
 
     public string Name => "Unit Converter";
     public float PriorityMultiplier => 2.0f;
@@ -38,7 +38,7 @@ public partial class UnitsPlugin : IPlugin, IResourcePathProvider {
         if (!IsValid(query))
             return [];
 
-        var conversion = UnitConversionHelper.ParseUnit(query.Text, s_Settings.RemToPxRatio);
+        var conversion = UnitConversionHelper.ParseUnit(query.Text, Settings.RemToPxRatio);
         if (conversion == null)
             return [];
 

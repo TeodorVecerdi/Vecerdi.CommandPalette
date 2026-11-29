@@ -21,13 +21,13 @@ public partial class CommandsPlugin : IPlugin, IResourcePathProvider {
     [InitializeOnLoadMethod]
     private static void InitializePlugin() {
         CommandPalette.RegisterPlugin(s_Plugin);
-        s_Settings = CommandPalette.GetSettings(s_Plugin);
     }
 
     private const string ParameterSuffixTexturePath = "Textures/right-chevron.png";
 
     private static readonly CommandsPlugin s_Plugin = new();
-    private static CommandsPluginSettings s_Settings = null!;
+    // Read on use: during an import the palette hands out a default that it replaces once the settings asset loads.
+    private static CommandsPluginSettings Settings => CommandPalette.GetSettings(s_Plugin);
 
     public static IResourcePathProvider ResourcePathProvider => s_Plugin;
 
@@ -62,8 +62,8 @@ public partial class CommandsPlugin : IPlugin, IResourcePathProvider {
 
         var validCommands = CommandPaletteDriver.CommandEntries.Where(entry => entry.ValidationMethod == null || (bool)entry.ValidationMethod.Invoke(null, null)).ToList();
 
-        var resultsDisplayName = CommandPaletteScorer.ScoreResults(query.Text, s_Settings.SearchCutoff, validCommands.Select(entry => entry.DisplayName));
-        var resultsShortName = CommandPaletteScorer.ScoreResults(query.Text, s_Settings.SearchCutoff, validCommands.Select(entry => entry.ShortName));
+        var resultsDisplayName = CommandPaletteScorer.ScoreResults(query.Text, Settings.SearchCutoff, validCommands.Select(entry => entry.DisplayName));
+        var resultsShortName = CommandPaletteScorer.ScoreResults(query.Text, Settings.SearchCutoff, validCommands.Select(entry => entry.ShortName));
         var resultDictionary = resultsDisplayName.ToDictionary(extractedResult => extractedResult.Index);
 
         foreach (var extractedResult in resultsShortName) {
