@@ -64,7 +64,7 @@ public static class VisualElementFluentExtensions {
     }
 
     public static T Initialized<T>(this T element, Action<T> action) where T : VisualElement {
-        if (action == null) throw new ArgumentNullException(nameof(action));
+        ArgumentNullException.ThrowIfNull(action);
         action(element);
         return element;
     }
@@ -75,7 +75,7 @@ public static class VisualElementFluentExtensions {
     }
 
     public static T WhenClicked<T>(this T element, Action action) where T : Button {
-        if (action == null) throw new ArgumentNullException(nameof(action));
+        ArgumentNullException.ThrowIfNull(action);
         element.clickable.clicked += action;
         return element;
     }
