@@ -6,7 +6,7 @@ namespace Vecerdi.CommandPalette.Utils;
 
 public static class ReflectionHelper {
     public static object GetDefaultValue(Type type) {
-        if (type == null) throw new ArgumentNullException(nameof(type));
+        ArgumentNullException.ThrowIfNull(type);
         var e = Expression.Lambda<Func<object>>(Expression.Convert(Expression.Default(type), typeof(object)));
         return e.Compile()();
     }
@@ -16,8 +16,8 @@ public static class ReflectionHelper {
     }
 
     public static bool InheritsFrom(this Type type, Type baseType) {
-        if (type == null) throw new ArgumentNullException(nameof(type));
-        if (baseType == null) throw new ArgumentNullException(nameof(baseType));
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(baseType);
 
         if (baseType.IsAssignableFrom(type)) return true;
         if (type.IsInterface && !baseType.IsInterface) return false;

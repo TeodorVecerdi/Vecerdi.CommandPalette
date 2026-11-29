@@ -36,9 +36,12 @@ public static class UnityExtensions {
     }
 
     public static Rect GetEditorMainWindowPos(Object window) {
+        // Unity's == null also catches a destroyed window, which ThrowIfNull would let through.
+#pragma warning disable CA1510
         if (window == null) {
             throw new ArgumentNullException(nameof(window));
         }
+#pragma warning restore CA1510
 
         return s_PositionProperty.GetValue(window, null) is Rect position
             ? position
