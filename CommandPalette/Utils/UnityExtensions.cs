@@ -27,8 +27,7 @@ public static class UnityExtensions {
 
         var windows = Resources.FindObjectsOfTypeAll(s_ContainerWinType);
         foreach (var win in windows) {
-            var showmode = (int)s_ShowModeField.GetValue(win);
-            if (showmode == 4) {
+            if (s_ShowModeField.GetValue(win) is 4) {
                 return win;
             }
         }
@@ -41,6 +40,8 @@ public static class UnityExtensions {
             throw new ArgumentNullException(nameof(window));
         }
 
-        return (Rect)s_PositionProperty.GetValue(window, null);
+        return s_PositionProperty.GetValue(window, null) is Rect position
+            ? position
+            : throw new MissingMemberException("Can't read the main window's internal 'position'. Maybe something has changed inside Unity");
     }
 }
