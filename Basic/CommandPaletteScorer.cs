@@ -35,7 +35,7 @@ public static class CommandPaletteScorer {
 
     private static string StringProcessor(string input) {
         input = s_StringProcessor.Replace(input, " ");
-        input = input.ToLower();
+        input = input.ToLowerInvariant();
         return input.Trim();
     }
 }

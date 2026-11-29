@@ -36,7 +36,7 @@ public class MathEngine(Func<MathPluginSettings> getSettings) {
             return null;
         }
 
-        if (string.IsNullOrEmpty(result?.ToString())) {
+        if (string.IsNullOrEmpty(result.ToString())) {
             return null;
         }
 

@@ -23,6 +23,7 @@ public partial class UnitsPlugin : IPlugin, IResourcePathProvider {
     public static IResourcePathProvider ResourcePathProvider => s_Plugin;
 
     private static UnitsPlugin s_Plugin = null!;
+
     // Read on use: during an import the palette hands out a default that it replaces once the settings asset loads.
     private static UnitConversionSettings Settings => CommandPalette.GetSettings(s_Plugin);
 
@@ -45,7 +46,7 @@ public partial class UnitsPlugin : IPlugin, IResourcePathProvider {
         return GenerateConversionResults(conversion);
     }
 
-    private static IEnumerable<ResultEntry> GenerateConversionResults(UnitConversion conversion) {
+    private static List<ResultEntry> GenerateConversionResults(UnitConversion conversion) {
         var results = new List<ResultEntry>();
 
         // Pixels
