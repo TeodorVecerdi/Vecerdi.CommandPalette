@@ -7,6 +7,17 @@ A keyboard-first launcher for the Unity Editor. Press `Alt+]`, type a few letter
 It runs commands, finds menu entries, settings pages and assets, and answers small questions (a colour, a unit
 conversion, a sum) without leaving the editor.
 
+## Installing
+
+Add the package by git URL in the Package Manager:
+
+```
+https://github.com/TeodorVecerdi/Vecerdi.CommandPalette.git
+```
+
+It is written against Unity 6.7 and Unity 7 with a current C# compiler (C# 12 or later). It does not compile with the
+C# 9 compiler that Unity 6 ships.
+
 ## What it finds
 
 **Commands, menu entries, settings pages and assets**, all through one matcher. Letters match at the start of words
@@ -171,20 +182,3 @@ Preferences > Command Palette: the row density, whether the palette closes when 
 the two numbers the conversions depend on (pixels per rem, frames per second). They are stored in the editor's
 preferences, per user; the package keeps no asset in the project. The list of recently used items is per project, in
 `UserSettings/`.
-
-## Installing
-
-Add the package by git URL in the Package Manager:
-
-```
-https://github.com/TeodorVecerdi/Vecerdi.CommandPalette.git
-```
-
-## Requirements and limits
-
-- Written against Unity 6.7 and Unity 7 with a current C# compiler (C# 12 or later). It does not compile with the C# 9
-  compiler that Unity 6 ships.
-- On Windows 11 the window has rounded corners and a shadow, which the system draws. Elsewhere it is a plain
-  rectangle with a border.
-- Listing the editor's built-in menu entries and the settings pages uses two internal editor methods. If a future
-  editor removes them, menu entries declared with `[MenuItem]` are still found, and settings pages are not.
