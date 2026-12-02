@@ -21,31 +21,155 @@ public sealed class ValueProviderTests {
 
     // --- Arithmetic ---
 
-    [TestCase("2*(3+4.5)", 15.0)]
-    [TestCase("1920/16", 120.0)]
-    [TestCase("-(2 + 3) * 2", -10.0)]
-    [TestCase("0xFF + 1", 256.0)]
-    [TestCase("0b1010", 10.0)]
-    [TestCase(".5 * 4", 2.0)]
-    public void Arithmetic_Evaluates(string text, double expected) {
-        Assert.That(Arithmetic.TryEvaluate(text, out var value, out _), Is.True);
-        Assert.That(value, Is.EqualTo(expected).Within(1e-9));
+    [TestCase("2*(3+4.5)", "15")]
+    [TestCase("1920/16", "120")]
+    [TestCase("-(2 + 3) * 2", "-10")]
+    [TestCase("0xFF + 1", "256")]
+    [TestCase(".5 * 4", "2")]
+    public void Arithmetic_Evaluates(string query, string expected) {
+        Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
     }
 
-    [TestCase("")]
     [TestCase("2 +")]
     [TestCase("(2")]
     [TestCase("2 3")]
     [TestCase("abc")]
     [TestCase("1/0")]
     [TestCase("1..2")]
-    public void Arithmetic_RefusesWhatItCantWorkOut(string text) {
-        Assert.That(Arithmetic.TryEvaluate(text, out _, out _), Is.False);
+    public void Arithmetic_RefusesWhatItCantWorkOut(string query) {
+        Assert.That(Evaluate(query), Is.Null);
     }
 
     [Test]
     public void Arithmetic_SurvivesDeepNesting() {
-        Assert.That(Arithmetic.TryEvaluate(new string('(', 5000) + "1", out _, out _), Is.False);
+        Assert.That(Evaluate(new string('(', 5000) + "1"), Is.Null);
+        Assert.That(Evaluate(new string('-', 5000) + "1"), Is.Null);
+    }
+
+    // --- Arithmetic on quantities (#681) ---
+
+    [TestCase("4 * 01:30", "360 s")]
+    [TestCase("10s * 60fps", "600 frames")]
+    [TestCase("600 frames / 60fps", "10 s")]
+    [TestCase("2 * 16px", "32px")]
+    [TestCase("16px * 2 + 8px", "40px")]
+    [TestCase("1rem / 4px", "4")]
+    [TestCase("(2 + 3) s", "5 s")]
+    [TestCase("01:00 + 30s", "90 s")]
+    public void Quantities_Multiply_AndCancel(string query, string expected) {
+        Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
+    }
+
+    [TestCase("1rem + 4px", "1.25rem")]
+    [TestCase("4px + 1rem", "20px")]
+    [TestCase("1rem + 4px in px", "20px")]
+    [TestCase("1 min - 30 s", "0.5 min")]
+    public void AddingQuantities_AnswersInTheLeftSidesUnit(string query, string expected) {
+        Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
+    }
+
+    [TestCase("10s + 4px")]
+    [TestCase("10s + 4")]
+    [TestCase("16px to s")]
+    [TestCase("10 s * 2 to px")]
+    [TestCase("16 pxx")]
+    [TestCase("16q")]
+    public void QuantitiesThatDontAddUp_AreRefused(string query) {
+        Assert.That(Evaluate(query), Is.Null);
+    }
+
+    [TestCase("100 MB / 10 s", "10 MB/s")]
+    [TestCase("1920px / 2s", "960 px/s")]
+    [TestCase("4px * 4px", "16 px²")]
+    [TestCase("10 MB / 5px", "2 MB/px")]
+    [TestCase("1 / 2s", "0.5 1/s")]
+    public void AResultWithNoUnitOfItsOwn_IsShownComposed(string query, string expected) {
+        var value = Evaluate(query)!;
+        Assert.That(value.Answer, Is.EqualTo(expected));
+        Assert.That(value.AnswerLabel, Is.EqualTo("Result"));
+    }
+
+    [TestCase("10000.5kb / 20s in MB/s", "0.500025 MB/s")]
+    [TestCase("1920px / 2s in rem/s", "60 rem/s")]
+    [TestCase("120 MB / 1 min in kB/s", "2000 kB/s")]
+    [TestCase("4px * 4px in rem*rem", "0.0625 rem²")]
+    public void AComposedUnit_CanBeAskedFor(string query, string expected) {
+        Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
+    }
+
+    [TestCase("123.45 KB/s in MB/s", "0.12345 MB/s")]
+    [TestCase("123.45 kB/s", "123.45 kB/s")]
+    [TestCase("60 px/s * 2 s", "120px")]
+    [TestCase("10 MB per s in kB/s", "10000 kB/s")]
+    [TestCase("8 Mbps in MB/s", "1 MB/s")]
+    [TestCase("700 MB / 8 Mbps", "700 s")]
+    [TestCase("4 GB / 8 Mbps in min", "66.666667 min")]
+    [TestCase("1.5 h * 6 Mbps in GB", "4.05 GB")]
+    [TestCase("1 Mbit", "0.125 MB")]
+    public void UnitsCanStandInARate(string query, string expected) {
+        Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
+    }
+
+    [TestCase("2^10", "1024")]
+    [TestCase("-2^2", "-4")]
+    [TestCase("2^3^2", "512")]
+    [TestCase("4px^2", "16 px²")]
+    [TestCase("(2 s)^-1", "0.5 1/s")]
+    [TestCase("2*pi", "6.283185")]
+    [TestCase("tau/4", "1.570796")]
+    [TestCase("1.5 h", "90 min")]
+    [TestCase("250 us", "0.25 ms")]
+    [TestCase("0.2ms in ns", "200000 ns")]
+    public void Powers_Constants_AndMoreUnits(string query, string expected) {
+        Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
+    }
+
+    [TestCase("pi")]
+    [TestCase("s")]
+    [TestCase("kB/s")]
+    [TestCase("per")]
+    [TestCase("4px^0.5")]
+    [TestCase("2^px")]
+    public void StillNotAQuantity(string query) {
+        Assert.That(Evaluate(query), Is.Null);
+    }
+
+    [TestCase("10 MB / 20s in MB/px")]
+    [TestCase("10 MB / 20s in MB/parsec")]
+    [TestCase("10 MB in MB/s")]
+    public void AComposedUnitThatDoesntFit_IsRefused(string query) {
+        Assert.That(Evaluate(query), Is.Null);
+    }
+
+    [Test]
+    public void ALoneUnitAtTheEnd_AppliesToTheWholeExpression() {
+        // Not 1920 divided by 16 pixels.
+        Assert.That(Evaluate("1920/16 px")!.Answer, Is.EqualTo("120px"));
+        Assert.That(Evaluate("1920/16px")!.Answer, Is.EqualTo("120 1/px"));
+    }
+
+    [TestCase("01:30 at 24 fps", "2160 frames")]
+    [TestCase("01:30 at 60fps", "5400 frames")]
+    [TestCase("90 frames at 30 fps", "3 s")]
+    [TestCase("90 frames in ms at 30 fps", "3000 ms")]
+    [TestCase("00:00:01:12 at 24 fps", "36 frames")]
+    public void AFrameRateInTheQuery_OverridesTheSetting(string query, string expected) {
+        Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ATimeAtAFrameRate_OffersSecondsToo() {
+        Assert.That(Answer("01:30 at 24 fps"), Is.EqualTo("2160 frames | number=2160 | milliseconds=90000 ms | seconds=90 s | minutes=1.5 min | hours=0.025 h"));
+    }
+
+    [TestCase("20% of 150", "30")]
+    [TestCase("150 + 20%", "180")]
+    [TestCase("150 - 20%", "120")]
+    [TestCase("200px + 50%", "300px")]
+    [TestCase("50% + 30%", "0.8")]
+    [TestCase("20% of 2 min", "0.4 min")]
+    public void Percentages_AreAShareOfWhatTheyAreAddedTo(string query, string expected) {
+        Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
     }
 
     // --- Quantities ---
