@@ -36,6 +36,7 @@ public sealed class PaletteWindow : EditorWindow {
     private int m_Selected;
     private bool m_ActionsOpen;
     private int m_SelectedAction;
+    private float? m_PendingHeight;
 
     private Label m_Crumb = null!;
     private TextField m_Field = null!;
@@ -484,6 +485,19 @@ public sealed class PaletteWindow : EditorWindow {
         var list = Mathf.Min(m_List.contentContainer.layout.height, m_List.resolvedStyle.maxHeight.value);
         list = Mathf.Max(list, m_List.resolvedStyle.minHeight.value);
         var height = Mathf.Ceil(chrome + list);
+        if (Mathf.Abs(position.height - height) <= 0.5f && m_PendingHeight is null) return;
+
+        // Not from here: this runs inside the layout pass of a repaint, and resizing the window mid-repaint leaves the
+        // panel at the new size over a surface still at the old one for that frame, which Unity 7 reports as an error.
+        var alreadyScheduled = m_PendingHeight is not null;
+        m_PendingHeight = height;
+        if (!alreadyScheduled) EditorApplication.delayCall += ApplyPendingHeight;
+    }
+
+    private void ApplyPendingHeight() {
+        if (this == null || m_PendingHeight is not { } height) return;
+
+        m_PendingHeight = null;
         if (Mathf.Abs(position.height - height) > 0.5f) position = PlaceInMainWindow(height);
     }
 }
