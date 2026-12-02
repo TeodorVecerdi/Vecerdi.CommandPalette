@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
+using Vecerdi.CommandPalette.Values;
 
 namespace Vecerdi.CommandPalette;
 
@@ -16,7 +17,19 @@ public static class Palette {
     private const string RecencyPath = "UserSettings/CommandPalette.Recent.txt";
 
     private static readonly List<IPaletteListProvider> s_ListProviders = [new CommandsProvider()];
-    private static readonly List<IPaletteValueProvider> s_ValueProviders = [];
+    // The first provider that reads the query answers it, so the narrower readings come first.
+    private static readonly List<IPaletteValueProvider> s_ValueProviders = [
+        new ColourProvider(),
+        new TailwindProvider(() => PixelsPerRem),
+        new DimensionsProvider(),
+        new QuantityProvider(() => PixelsPerRem, () => FramesPerSecond),
+    ];
+
+    /// <summary>How many pixels one rem is, for the unit conversions.</summary>
+    public static double PixelsPerRem { get; set; } = 16.0;
+
+    /// <summary>The frame rate that frames and timecodes convert at.</summary>
+    public static double FramesPerSecond { get; set; } = 60.0;
     private static PaletteRecency? s_Recency;
 
     public static void Register(IPaletteListProvider provider) => s_ListProviders.Add(provider);
