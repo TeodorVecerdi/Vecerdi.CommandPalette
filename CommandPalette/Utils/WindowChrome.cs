@@ -31,7 +31,7 @@ internal static class WindowChrome {
 
             // A COLORREF is 0x00BBGGRR.
             var colour = border.r | border.g << 8 | border.b << 16;
-            DwmSetWindowAttribute(handle, BorderColour, ref colour, sizeof(int));
+            _ = DwmSetWindowAttribute(handle, BorderColour, ref colour, sizeof(int));
             return true;
         } catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) {
             // Before Windows 11 there is nothing to ask.

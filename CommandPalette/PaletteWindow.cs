@@ -53,13 +53,13 @@ public sealed class PaletteWindow : EditorWindow {
 
         var window = CreateInstance<PaletteWindow>();
         window.titleContent = new GUIContent("Command Palette");
-        window.position = window.PlaceInMainWindow(120.0f);
+        window.position = PlaceInMainWindow(120.0f);
         window.ShowPopup();
         window.Focus();
     }
 
     /// <summary>Centred near the top of the main editor window, wherever that is right now.</summary>
-    private Rect PlaceInMainWindow(float height) {
+    private static Rect PlaceInMainWindow(float height) {
         var main = UnityExtensions.GetEditorMainWindowPos(UnityExtensions.GetEditorMainWindow());
         return new Rect(main.x + 0.5f * (main.width - Width), main.y + TopOffset, Width, height);
     }

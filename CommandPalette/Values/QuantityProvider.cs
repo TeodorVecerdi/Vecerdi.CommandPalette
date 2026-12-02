@@ -115,7 +115,7 @@ public sealed class QuantityProvider : IPaletteValueProvider {
         return new PaletteValue(Section, target is null ? Show(value, from) : query, target is null ? from.Name : "Expression", Show(answer.Value, to), to.Name) { Forms = forms };
     }
 
-    private double? ConvertValue(double value, Unit from, Unit to) {
+    private static double? ConvertValue(double value, Unit from, Unit to) {
         // A rate is the reciprocal of a duration: 16.667 ms is 60 fps.
         var milliseconds = from.Symbol == "fps" ? 1000.0 / value : value * from.Factor();
         var result = to.Symbol == "fps" ? 1000.0 / milliseconds : milliseconds / to.Factor();
