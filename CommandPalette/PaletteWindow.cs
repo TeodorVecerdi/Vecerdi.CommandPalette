@@ -21,6 +21,28 @@ public sealed class PaletteWindow : EditorWindow {
     private const float TopOffset = 200.0f;
     private const float ActionRowHeight = 26.0f;
 
+    // The heights of everything stacked in the window. They are set from here, not from the stylesheet, because the
+    // window's own height is worked out from them the moment the results change: waiting for a layout pass to
+    // measure the content means resizing a frame late, from inside a repaint.
+    private const float HeadHeight = 46.0f;
+    private const float FootHeight = 30.0f;
+    private const float ListMaxHeight = 372.0f;
+    private const float ListPaddingTop = 4.0f;
+    private const float ListPaddingBottom = 8.0f;
+    private const float SectionHeight = 14.0f;
+    private const float SectionMarginTop = 8.0f;
+    private const float SectionMarginBottom = 3.0f;
+    private const float CardHeight = 96.0f;
+    private const float CardMarginTop = 2.0f;
+    private const float CardMarginBottom = 4.0f;
+    private const float EmptyHeight = 64.0f;
+
+    private static float RowHeight => PaletteSettings.Density switch {
+        PaletteDensity.Compact => 24.0f,
+        PaletteDensity.Comfortable => 38.0f,
+        _ => 30.0f,
+    };
+
     /// <summary>The modifier of the palette's own shortcuts, as this platform's keyboards label it.</summary>
     private static readonly string s_ModifierKey = Application.platform == RuntimePlatform.OSXEditor ? "⌘" : "Ctrl";
 
@@ -36,7 +58,8 @@ public sealed class PaletteWindow : EditorWindow {
     private int m_Selected;
     private bool m_ActionsOpen;
     private int m_SelectedAction;
-    private float? m_PendingHeight;
+    private float m_ContentHeight;
+    private float m_ListMinHeight;
 
     private Label m_Crumb = null!;
     private TextField m_Field = null!;
@@ -54,7 +77,8 @@ public sealed class PaletteWindow : EditorWindow {
 
         var window = CreateInstance<PaletteWindow>();
         window.titleContent = new GUIContent("Command Palette");
-        window.position = PlaceInMainWindow(120.0f);
+        // CreateGUI sets the real height before the first frame.
+        window.position = PlaceInMainWindow(HeadHeight + ListMaxHeight + FootHeight);
         window.ShowPopup();
         window.Focus();
     }
@@ -72,11 +96,11 @@ public sealed class PaletteWindow : EditorWindow {
 
         var root = rootVisualElement;
         root.AddToClassList("palette");
-        root.AddToClassList($"palette--{PaletteSettings.Density.ToString().ToLowerInvariant()}");
         if (s_StyleSheet != null) root.styleSheets.Add(s_StyleSheet);
 
         var head = new VisualElement();
         head.AddToClassList("palette__head");
+        head.style.height = HeadHeight;
         m_Crumb = new Label();
         m_Crumb.AddToClassList("palette__crumb");
         m_Field = new TextField();
@@ -91,10 +115,13 @@ public sealed class PaletteWindow : EditorWindow {
 
         m_List = new ScrollView(ScrollViewMode.Vertical);
         m_List.AddToClassList("palette__list");
-        m_List.contentContainer.RegisterCallback<GeometryChangedEvent>(_ => FitHeight());
+        m_List.style.maxHeight = ListMaxHeight;
+        m_List.contentContainer.style.paddingTop = ListPaddingTop;
+        m_List.contentContainer.style.paddingBottom = ListPaddingBottom;
 
         var foot = new VisualElement();
         foot.AddToClassList("palette__foot");
+        foot.style.height = FootHeight;
         m_Hint = new Label();
         m_Primary = new Label();
         m_Primary.AddToClassList("palette__primary");
@@ -136,6 +163,7 @@ public sealed class PaletteWindow : EditorWindow {
         m_Field.schedule.Execute(() => {
             m_Field.Focus();
             rootVisualElement.EnableInClassList("palette--square", !WindowChrome.Round(this, new Color32(20, 20, 20, 255)));
+            FitHeight();
         });
     }
 
@@ -167,23 +195,41 @@ public sealed class PaletteWindow : EditorWindow {
 
         m_List.Clear();
         m_Selectables.Clear();
+        m_ContentHeight = ListPaddingTop + ListPaddingBottom;
 
+        var rowHeight = RowHeight;
         foreach (var section in sections) {
             var header = new Label(section.Title);
             header.AddToClassList("palette__section");
+            header.style.height = SectionHeight;
+            header.style.marginTop = SectionMarginTop;
+            header.style.marginBottom = SectionMarginBottom;
             m_List.Add(header);
+            m_ContentHeight += SectionMarginTop + SectionHeight + SectionMarginBottom;
 
-            if (section.Value is { } value) Add(CreateCard(value), null, value);
+            if (section.Value is { } value) {
+                var card = CreateCard(value);
+                card.style.height = CardHeight;
+                card.style.marginTop = CardMarginTop;
+                card.style.marginBottom = CardMarginBottom;
+                Add(card, null, value);
+                m_ContentHeight += CardMarginTop + CardHeight + CardMarginBottom;
+            }
 
             foreach (var entry in section.Entries) {
-                Add(CreateRow(entry), entry.Item, null);
+                var row = CreateRow(entry);
+                row.style.height = rowHeight;
+                Add(row, entry.Item, null);
+                m_ContentHeight += rowHeight;
             }
         }
 
         if (m_Selectables.Count == 0) {
             var empty = new Label(string.IsNullOrWhiteSpace(m_Field.value) ? "Nothing to show." : $"Nothing matches “{m_Field.value.Trim()}”.");
             empty.AddToClassList("palette__empty");
+            empty.style.height = EmptyHeight;
             m_List.Add(empty);
+            m_ContentHeight += EmptyHeight;
         }
 
         m_Selected = Mathf.Clamp(m_Selected, 0, Mathf.Max(0, m_Selectables.Count - 1));
@@ -312,7 +358,9 @@ public sealed class PaletteWindow : EditorWindow {
         }
 
         var current = Current;
-        if (current is not null) m_List.ScrollTo(current.Element);
+        // The first result sits under its section's header, which ScrollTo would leave scrolled out of view.
+        if (m_Selected == 0) m_List.scrollOffset = Vector2.zero;
+        else if (current is not null) m_List.ScrollTo(current.Element);
 
         var titles = current is null ? [] : ActionTitles(current);
         m_Primary.text = titles.Count > 0 ? titles[0] : "";
@@ -321,7 +369,9 @@ public sealed class PaletteWindow : EditorWindow {
         var showActions = m_ActionsOpen && titles.Count > 0;
         m_Actions.EnableInClassList("palette__actions--open", showActions);
         // The window is only as tall as its list, so the list makes room for the actions shown over it.
-        m_List.style.minHeight = showActions ? titles.Count * ActionRowHeight + 16.0f : 0.0f;
+        m_ListMinHeight = showActions ? titles.Count * ActionRowHeight + 16.0f : 0.0f;
+        m_List.style.minHeight = m_ListMinHeight;
+        FitHeight();
         if (!showActions) return;
 
         m_SelectedAction = Mathf.Clamp(m_SelectedAction, 0, titles.Count - 1);
@@ -476,28 +526,14 @@ public sealed class PaletteWindow : EditorWindow {
 
     // --- Size ---
 
-    /// <summary>The window is as tall as its content, up to the list's own maximum height.</summary>
+    /// <summary>
+    /// Make the window as tall as its content, up to the list's maximum. Called when the results or the actions list
+    /// change, which is while handling input, so the window has its new size before it is next drawn.
+    /// </summary>
     private void FitHeight() {
-        var root = rootVisualElement;
-        var chrome = root.layout.height - m_List.layout.height;
-        if (float.IsNaN(chrome) || chrome <= 0.0f) return;
-
-        var list = Mathf.Min(m_List.contentContainer.layout.height, m_List.resolvedStyle.maxHeight.value);
-        list = Mathf.Max(list, m_List.resolvedStyle.minHeight.value);
-        var height = Mathf.Ceil(chrome + list);
-        if (Mathf.Abs(position.height - height) <= 0.5f && m_PendingHeight is null) return;
-
-        // Not from here: this runs inside the layout pass of a repaint, and resizing the window mid-repaint leaves the
-        // panel at the new size over a surface still at the old one for that frame, which Unity 7 reports as an error.
-        var alreadyScheduled = m_PendingHeight is not null;
-        m_PendingHeight = height;
-        if (!alreadyScheduled) EditorApplication.delayCall += ApplyPendingHeight;
-    }
-
-    private void ApplyPendingHeight() {
-        if (this == null || m_PendingHeight is not { } height) return;
-
-        m_PendingHeight = null;
+        var list = Mathf.Clamp(m_ContentHeight, m_ListMinHeight, ListMaxHeight);
+        var border = rootVisualElement.ClassListContains("palette--square") ? 2.0f : 0.0f;
+        var height = Mathf.Ceil(HeadHeight + list + FootHeight + border);
         if (Mathf.Abs(position.height - height) > 0.5f) position = PlaceInMainWindow(height);
     }
 }

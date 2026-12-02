@@ -3,20 +3,11 @@
  * (sampled from 7000.0.0a23): near-black chrome, dark panels, one solid blue for what is selected.
  */
 
-.palette {
-    --palette-row-height: 30px;
+/* Heights and the vertical gaps between rows are set from PaletteWindow, which sizes the window from them. */
 
+.palette {
     flex-grow: 1;
     background-color: rgb(40, 40, 40);
-}
-
-/* Row density, from Preferences > Command Palette. */
-.palette--compact {
-    --palette-row-height: 24px;
-}
-
-.palette--comfortable {
-    --palette-row-height: 38px;
 }
 
 /* Where the compositor doesn't round and outline the window (see WindowChrome), the window draws its own edge. */
@@ -31,7 +22,6 @@
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
-    height: 46px;
     padding: 0 14px;
     border-bottom-width: 1px;
     border-color: rgb(28, 28, 28);
@@ -75,22 +65,24 @@
 .palette__list {
     flex-grow: 1;
     flex-shrink: 1;
-    max-height: 372px;
 }
 
 .palette__list .unity-scroll-view__content-container {
-    padding: 4px 8px 8px 8px;
+    padding-left: 8px;
+    padding-right: 8px;
 }
 
 .palette__section {
-    margin: 8px 0 3px 8px;
+    margin-left: 8px;
+    margin-right: 0;
     padding: 0;
+    -unity-text-align: middle-left;
     font-size: 10px;
     color: rgb(140, 140, 140);
 }
 
 .palette__empty {
-    padding: 22px;
+    padding: 0 22px;
     color: rgb(140, 140, 140);
     -unity-text-align: middle-center;
 }
@@ -99,7 +91,6 @@
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
-    height: var(--palette-row-height);
     padding: 0 8px;
     border-radius: 6px;
 }
@@ -197,7 +188,9 @@
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
-    margin: 2px 0 4px 0;
+    margin-left: 0;
+    margin-right: 0;
+    overflow: hidden;
     background-color: rgb(50, 50, 50);
     border-width: 2px;
     border-color: rgba(0, 0, 0, 0);
@@ -212,7 +205,8 @@
     flex-grow: 1;
     flex-basis: 0;
     align-items: center;
-    padding: 16px 10px 12px 10px;
+    justify-content: center;
+    padding: 0 10px;
 }
 
 .palette__card-big {
@@ -252,7 +246,6 @@
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
-    height: 30px;
     padding: 0 12px;
     font-size: 11px;
     color: rgb(140, 140, 140);
