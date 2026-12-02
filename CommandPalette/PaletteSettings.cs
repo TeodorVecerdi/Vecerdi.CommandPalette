@@ -24,6 +24,15 @@ public static class PaletteSettings {
         set => EditorPrefs.SetInt(Prefix + nameof(Density), (int)value);
     }
 
+    /// <summary>
+    /// Whether the palette closes when another window takes the focus. Off keeps it open, to look something up
+    /// elsewhere and come back.
+    /// </summary>
+    public static bool CloseOnFocusLoss {
+        get => EditorPrefs.GetBool(Prefix + nameof(CloseOnFocusLoss), true);
+        set => EditorPrefs.SetBool(Prefix + nameof(CloseOnFocusLoss), value);
+    }
+
     /// <summary>How many pixels one rem is, for the unit conversions.</summary>
     public static double PixelsPerRem {
         get => Math.Max(0.001, EditorPrefs.GetFloat(Prefix + nameof(PixelsPerRem), 16.0f));
@@ -60,7 +69,7 @@ public static class PaletteSettings {
     [SettingsProvider]
     private static SettingsProvider CreateProvider() => new("Preferences/Command Palette", SettingsScope.User) {
         label = "Command Palette",
-        keywords = new HashSet<string> { "palette", "command", "density", "rem", "frame rate", "menu", "assets" },
+        keywords = new HashSet<string> { "palette", "command", "density", "focus", "rem", "frame rate", "menu", "assets" },
         activateHandler = (_, root) => {
             root.style.paddingLeft = 10.0f;
             root.style.paddingRight = 6.0f;
@@ -76,6 +85,7 @@ public static class PaletteSettings {
             var density = new EnumField("Row density", Density);
             density.RegisterValueChangedCallback(evt => Density = (PaletteDensity)evt.newValue);
             root.Add(density);
+            root.Add(Toggle("Close when it loses focus", "Off keeps the palette open while you use another window.", CloseOnFocusLoss, value => CloseOnFocusLoss = value));
 
             root.Add(Header("Search"));
             root.Add(Toggle("Menu items", "Every entry of the editor's main menu.", SearchMenuItems, value => SearchMenuItems = value));

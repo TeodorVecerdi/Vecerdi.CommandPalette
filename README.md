@@ -73,12 +73,13 @@ as a `Color` or `Color32` constructor. Add `to hsv` (or another form) to ask for
 | `Alt+]` | Open the palette (rebind under Edit > Shortcuts, "Tools/Command Palette") |
 | `↑` `↓` | Move the selection |
 | `Enter` | Run the selected result's first action |
-| `Ctrl+Enter` | Run its second action |
-| `Ctrl+K` | Show all its actions |
+| `Ctrl+Enter` | Run its second action (`Cmd` on macOS) |
+| `Ctrl+K` | Show all its actions (`Cmd` on macOS) |
 | `Esc` | Close the actions list, then clear the text, then leave the list of values, then close |
 | `Backspace` on an empty field | Leave the list of values |
 
-The palette stays open when it loses focus, so you can look something up in another window and come back.
+The palette closes when another window takes the focus. Turn that off in the settings to keep it open while you
+look something up elsewhere.
 
 ## Adding your own commands
 
@@ -153,7 +154,7 @@ Nothing in a provider touches the window: items, actions and values are plain da
 
 ## Settings
 
-Preferences > Command Palette: the row density, which of menu entries, settings pages and assets are searched, and
+Preferences > Command Palette: the row density, whether the palette closes when it loses focus, which of menu entries, settings pages and assets are searched, and
 the two numbers the conversions depend on (pixels per rem, frames per second). They are stored in the editor's
 preferences, per user; the package keeps no asset in the project. The list of recently used items is per project, in
 `UserSettings/`.

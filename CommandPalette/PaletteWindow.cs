@@ -11,7 +11,7 @@ namespace Vecerdi.CommandPalette;
 
 /// <summary>
 /// The palette's window (#680): a search field, the sections <see cref="PaletteSearch"/> returns, and a footer naming
-/// what Enter does. It stays open when it loses focus, on purpose.
+/// what Enter does. Whether it closes when it loses focus is a setting.
 /// </summary>
 [NoAutoStaticsCleanup]
 public sealed class PaletteWindow : EditorWindow {
@@ -20,6 +20,9 @@ public sealed class PaletteWindow : EditorWindow {
     private const float Width = 640.0f;
     private const float TopOffset = 200.0f;
     private const float ActionRowHeight = 26.0f;
+
+    /// <summary>The modifier of the palette's own shortcuts, as this platform's keyboards label it.</summary>
+    private static readonly string s_ModifierKey = Application.platform == RuntimePlatform.OSXEditor ? "⌘" : "Ctrl";
 
     /// <summary>Something the selection can rest on: an item's row, or a value's card.</summary>
     private sealed record Selectable(VisualElement Element, PaletteItem? Item, PaletteValue? Value);
@@ -103,7 +106,7 @@ public sealed class PaletteWindow : EditorWindow {
         var more = new Label("Actions");
         more.AddToClassList("palette__more");
         foot.Add(more);
-        foot.Add(Key("Ctrl"));
+        foot.Add(Key(s_ModifierKey));
         foot.Add(Key("K"));
 
         m_Actions = new VisualElement();
@@ -133,6 +136,16 @@ public sealed class PaletteWindow : EditorWindow {
             m_Field.Focus();
             rootVisualElement.EnableInClassList("palette--square", !WindowChrome.Round(this, new Color32(20, 20, 20, 255)));
         });
+    }
+
+    private void OnLostFocus() {
+        if (!PaletteSettings.CloseOnFocusLoss) return;
+
+        // Not from inside the focus change itself: closing a popup while the editor is still moving the focus has
+        // crashed other windows before (see Run).
+        EditorApplication.delayCall += () => {
+            if (this != null && focusedWindow != this) Close();
+        };
     }
 
     private void FocusFieldSoon() {
@@ -323,7 +336,7 @@ public sealed class PaletteWindow : EditorWindow {
             row.Add(spacer);
             if (i == 0) row.Add(Key("↵"));
             if (i == 1) {
-                row.Add(Key("Ctrl"));
+                row.Add(Key(s_ModifierKey));
                 row.Add(Key("↵"));
             }
 
