@@ -10,6 +10,15 @@
     background-color: rgb(40, 40, 40);
 }
 
+/* Row density, from Preferences > Command Palette. */
+.palette--compact {
+    --palette-row-height: 24px;
+}
+
+.palette--comfortable {
+    --palette-row-height: 38px;
+}
+
 /* Where the compositor doesn't round and outline the window (see WindowChrome), the window draws its own edge. */
 .palette--square {
     border-width: 1px;
@@ -291,4 +300,38 @@
 
 .palette__action.palette--selected {
     color: rgb(255, 255, 255);
+}
+
+/* ------------------------------------------------------------------ scrollbar */
+
+.palette__list .unity-scroller--vertical {
+    width: 8px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.palette__list .unity-scroller--vertical > .unity-scroller__low-button,
+.palette__list .unity-scroller--vertical > .unity-scroller__high-button {
+    display: none;
+}
+
+.palette__list .unity-scroller--vertical > .unity-scroller__slider {
+    margin: 4px 0;
+}
+
+.palette__list .unity-scroller--vertical .unity-base-slider__tracker {
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.palette__list .unity-scroller--vertical .unity-base-slider__dragger {
+    left: 2px;
+    width: 4px;
+    border-width: 0;
+    border-radius: 2px;
+    background-color: rgb(84, 84, 84);
+}
+
+.palette__list .unity-scroller--vertical .unity-base-slider__dragger:hover {
+    background-color: rgb(110, 110, 110);
 }

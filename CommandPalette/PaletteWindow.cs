@@ -68,6 +68,7 @@ public sealed class PaletteWindow : EditorWindow {
 
         var root = rootVisualElement;
         root.AddToClassList("palette");
+        root.AddToClassList($"palette--{PaletteSettings.Density.ToString().ToLowerInvariant()}");
         if (s_StyleSheet != null) root.styleSheets.Add(s_StyleSheet);
 
         var head = new VisualElement();
