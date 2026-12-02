@@ -21,14 +21,20 @@ public sealed class PaletteSection {
 
 /// <summary>An item in the results, with where the query matched its title.</summary>
 public sealed class PaletteEntry {
-    public PaletteEntry(PaletteItem item, int score, int[] matchedPositions) {
+    public PaletteEntry(PaletteItem item, int score, int[] matchedPositions, int matchScore = 0) {
         Item = item;
         Score = score;
         MatchedPositions = matchedPositions;
+        MatchScore = matchScore;
     }
 
     public PaletteItem Item { get; }
+
+    /// <summary>What the results are ordered by: the match, the provider's weight and recent use together.</summary>
     public int Score { get; }
+
+    /// <summary>How well the query matched the title alone, on the matcher's scale.</summary>
+    public int MatchScore { get; }
 
     /// <summary>Indices into the item's title of the letters the query matched, for highlighting. Empty when nothing was typed.</summary>
     public int[] MatchedPositions { get; }
@@ -53,6 +59,10 @@ public sealed class PaletteSearch {
     private const int MatchScoreFactor = 4;
     private const int MostRecentBonus = 120;
     private const int RecencyBonusStep = 20;
+
+    // A match less than two thirds as good as the best one found is noise next to it: letters scattered through a
+    // long name, when something else matches the query as words.
+    private static bool IsWeak(PaletteEntry entry, int bestMatch) => entry.MatchScore * 3 < bestMatch * 2;
 
     private readonly IReadOnlyList<IPaletteListProvider> m_ListProviders;
     private readonly IReadOnlyList<IPaletteValueProvider> m_ValueProviders;
@@ -89,12 +99,15 @@ public sealed class PaletteSearch {
             return sections;
         }
 
+        var perProvider = m_ListProviders.Select(provider => (provider, entries: Rank(normalized, provider.GetItems(), provider.Weight))).ToList();
+        var bestMatch = perProvider.SelectMany(ranking => ranking.entries).Select(entry => entry.MatchScore).DefaultIfEmpty(0).Max();
+
         var ranked = new List<(PaletteSection Section, int Best)>();
-        foreach (var provider in m_ListProviders) {
-            var entries = Rank(normalized, provider.GetItems(), provider.Weight);
+        foreach (var (provider, all) in perProvider) {
+            var entries = all.Where(entry => !IsWeak(entry, bestMatch)).Take(MaxPerSection).ToList();
             if (entries.Count == 0) continue;
 
-            ranked.Add((new PaletteSection(provider.Section, entries.Take(MaxPerSection).ToList()), entries[0].Score));
+            ranked.Add((new PaletteSection(provider.Section, entries), entries[0].Score));
         }
 
         // A stable sort: providers with equal best scores stay in registration order.
@@ -125,7 +138,11 @@ public sealed class PaletteSearch {
     private IReadOnlyList<PaletteEntry> SearchPage(string query, PalettePage page) {
         var items = page.GetItems();
         var normalized = PaletteMatcher.Normalize(query);
-        if (normalized.Length > 0) return Rank(normalized, items, weight: 0);
+        if (normalized.Length > 0) {
+            var ranked = Rank(normalized, items, weight: 0);
+            var bestMatch = ranked.Select(entry => entry.MatchScore).DefaultIfEmpty(0).Max();
+            return ranked.Where(entry => !IsWeak(entry, bestMatch)).ToList();
+        }
 
         // Nothing typed: the values used most recently first, the rest in the page's own order.
         return items
@@ -171,7 +188,10 @@ public sealed class PaletteSearch {
             var recencyRank = m_Recency.RankOf(item.Id);
             var recencyBonus = recencyRank < 0 ? 0 : Math.Max(0, MostRecentBonus - RecencyBonusStep * recencyRank);
             var score = isShortName ? ShortNameScore + recencyBonus : matchScore * MatchScoreFactor + weight + recencyBonus;
-            entries.Add(new PaletteEntry(item, score, matched ? positions.ToArray() : []));
+
+            // A short name that isn't also the title's initials still counts as a full match of that many letters.
+            if (!matched) matchScore = PaletteMatcher.WordStartScore * normalizedQuery.Length;
+            entries.Add(new PaletteEntry(item, score, matched ? positions.ToArray() : [], matchScore));
         }
 
         // Stable, so equal scores keep the provider's order.

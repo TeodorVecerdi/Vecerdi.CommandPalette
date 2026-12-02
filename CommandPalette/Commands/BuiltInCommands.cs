@@ -67,24 +67,6 @@ internal static class BuiltInCommands {
         Selection.activeObject = null;
     }
 
-    [Command(Title = "Open/Focus Window", ShortName = "OPN", Description = "Opens the window, or focuses it if it is already open.", Icon = "d_UnityEditor.SceneView", Priority = 30.0f)]
-    private static void OpenWindow([Choices(nameof(WindowMenuPaths), Placeholder = "Window…")] string menuPath) {
-        EditorApplication.ExecuteMenuItem(menuPath);
-    }
-
-    private static IEnumerable<PaletteChoice<string>> WindowMenuPaths() => [
-        new("Window/General/Game", "Game View"),
-        new("Window/General/Scene", "Scene View"),
-        new("Window/General/Inspector", "Inspector"),
-        new("Window/General/Hierarchy", "Hierarchy"),
-        new("Window/General/Console", "Console"),
-        new("Window/Package Manager", "Package Manager"),
-        new("Window/General/Project", "Project"),
-        new("Edit/Project Settings...", "Project Settings"),
-        new("Edit/Preferences...", "Preferences"),
-        new("File/Build Profiles", "Build Profiles"),
-    ];
-
     [Command(Icon = "d_clear", Priority = 29.5f)]
     private static void CloseWindow([Choices(nameof(OpenWindows), Placeholder = "Window…")] EditorWindow window) {
         if (window != null) window.Close();

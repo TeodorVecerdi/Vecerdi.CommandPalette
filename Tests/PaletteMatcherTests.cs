@@ -60,6 +60,12 @@ public sealed class PaletteMatcherTests {
     }
 
     [Test]
+    public void OfTwoPrefixes_TheShorterTextWins_AndTheWholeTextMost() {
+        Assert.That(Score("cons", "Console"), Is.GreaterThan(Score("cons", "Constant Force")));
+        Assert.That(Score("player", "Player"), Is.GreaterThan(Score("player", "PlayerStubPostprocessor")));
+    }
+
+    [Test]
     public void ARun_BeatsInitials_ForTheSameQuery() {
         // "play": the word itself is a better match than P-L-A-Y spread over four words.
         Assert.That(Score("play", "Enter Play Mode"), Is.GreaterThan(Score("play", "Paste Linked Area Yonder")));

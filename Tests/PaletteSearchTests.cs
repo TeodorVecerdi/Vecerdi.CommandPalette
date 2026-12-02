@@ -112,6 +112,16 @@ public sealed class PaletteSearchTests {
     }
 
     [Test]
+    public void AMatchFarWeakerThanTheBest_IsLeftOut() {
+        var names = new ListProvider { Section = "Assets" };
+        names.Items.AddRange(new[] { "NavigationManager", "BoringAvatarAssetManager", "Native Debug Mode Compilation" }.Select(name => new PaletteItem("asset:" + name, name)));
+        var search = new PaletteSearch([names], [], m_Recency);
+
+        // The third name has the letters of "navman" in order, but mostly one at a time inside its words.
+        Assert.That(search.Search("navman").Single().Entries.Select(entry => entry.Item.Title).ToArray(), Is.EqualTo(new[] { "NavigationManager", "BoringAvatarAssetManager" }));
+    }
+
+    [Test]
     public void ASection_ShowsAtMostSixResults() {
         var many = new ListProvider { Section = "Assets" };
         many.Items.AddRange(Enumerable.Range(0, 20).Select(i => new PaletteItem("asset:" + i, "Texture " + i)));

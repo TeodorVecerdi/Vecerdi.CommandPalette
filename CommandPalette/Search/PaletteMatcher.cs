@@ -22,9 +22,15 @@ public static class PaletteMatcher {
     /// <summary>Added when the text begins with the query.</summary>
     public const int PrefixBonus = 80;
 
+    /// <summary>Added on top of <see cref="PrefixBonus"/> when the query is the whole text.</summary>
+    public const int WholeTextBonus = 40;
+
     /// <summary>The query length from which stray letters are allowed.</summary>
     public const int StrayLettersFrom = 4;
 
+    // Each letter of the text the query doesn't account for costs a point, up to a cap, so of two texts matched
+    // equally well the one closer to the query in length comes first ("Console" before "Constant Force" for "cons").
+    private const int UnmatchedLetterCap = 20;
     private const int FirstLetterDistanceCost = 4;
     private const int FirstLetterDistanceCap = 5;
     private const int None = int.MinValue / 2;
@@ -124,7 +130,8 @@ public static class PaletteMatcher {
                 }
             }
 
-            if (startsWithQuery) score += PrefixBonus;
+            if (startsWithQuery) score += queryLength == textLength ? PrefixBonus + WholeTextBonus : PrefixBonus;
+            score -= Math.Min(textLength - queryLength, UnmatchedLetterCap);
             return true;
         } finally {
             ArrayPool<int>.Shared.Return(atLetter);

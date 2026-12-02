@@ -25,6 +25,11 @@ public interface IPaletteListProvider {
     IReadOnlyList<PaletteItem> GetItems();
 }
 
+/// <summary>A list provider whose items can change while the editor runs, told when the palette opens.</summary>
+public interface IPaletteRefreshable {
+    void Refresh();
+}
+
 /// <summary>
 /// Reads the query as a value (a colour, a quantity with a unit, arithmetic) and answers it. Not ranked against list
 /// items: an answer is shown first, as a card.

@@ -16,7 +16,13 @@ public static class Palette {
     /// <summary>Per user and per project, and never committed: Unity's UserSettings folder is ignored by convention.</summary>
     private const string RecencyPath = "UserSettings/CommandPalette.Recent.txt";
 
-    private static readonly List<IPaletteListProvider> s_ListProviders = [new CommandsProvider()];
+    private static readonly List<IPaletteListProvider> s_ListProviders = [
+        new CommandsProvider(),
+        new SettingsPagesProvider(),
+        new MenuItemsProvider(),
+        new AssetsProvider(),
+    ];
+
     // The first provider that reads the query answers it, so the narrower readings come first.
     private static readonly List<IPaletteValueProvider> s_ValueProviders = [
         new ColourProvider(),
@@ -37,7 +43,14 @@ public static class Palette {
 
     internal static PaletteRecency Recency => s_Recency ??= LoadRecency();
 
-    internal static PaletteSearch CreateSearch() => new(s_ListProviders, s_ValueProviders, Recency);
+    /// <summary>A search over the providers as they are now, for a palette that is opening.</summary>
+    internal static PaletteSearch CreateSearch() {
+        foreach (var provider in s_ListProviders) {
+            (provider as IPaletteRefreshable)?.Refresh();
+        }
+
+        return new PaletteSearch(s_ListProviders, s_ValueProviders, Recency);
+    }
 
     private static PaletteRecency LoadRecency() {
         var recency = new PaletteRecency();
