@@ -31,12 +31,12 @@
 .palette__crumb {
     display: none;
     flex-shrink: 0;
-    margin: 0 8px 0 0;
-    padding: 2px 9px;
-    font-size: 11px;
+    margin: 0 10px 0 0;
+    padding: 4px 9px;
+    font-size: 12px;
     color: rgb(255, 255, 255);
     background-color: rgb(14, 84, 138);
-    border-radius: 10px;
+    border-radius: 6px;
 }
 
 .palette__crumb--shown {

@@ -121,10 +121,21 @@ public sealed class PaletteWindow : EditorWindow {
         root.RegisterCallback<NavigationCancelEvent>(Swallow, TrickleDown.TrickleDown);
         root.RegisterCallback<NavigationMoveEvent>(Swallow, TrickleDown.TrickleDown);
 
+        // The caret belongs in the search field for as long as the palette is the focused window. Whatever takes the
+        // focus away (Enter's default handling does, after this window's own handler has run) gets it put back on
+        // the next update.
+        m_Field.RegisterCallback<FocusOutEvent>(_ => FocusFieldSoon());
+
         Rebuild();
         m_Field.schedule.Execute(() => {
             m_Field.Focus();
             rootVisualElement.EnableInClassList("palette--square", !WindowChrome.Round(this, new Color32(20, 20, 20, 255)));
+        });
+    }
+
+    private void FocusFieldSoon() {
+        m_Field.schedule.Execute(() => {
+            if (focusedWindow == this) m_Field.Focus();
         });
     }
 
@@ -336,7 +347,7 @@ public sealed class PaletteWindow : EditorWindow {
             // Setting the same value raises no change event, so rebuild either way.
             m_Field.SetValueWithoutNotify("");
             Rebuild();
-            m_Field.Focus();
+            FocusFieldSoon();
             return;
         }
 
@@ -443,7 +454,7 @@ public sealed class PaletteWindow : EditorWindow {
         m_Page = null;
         m_Selected = 0;
         Rebuild();
-        m_Field.Focus();
+        FocusFieldSoon();
     }
 
     // --- Size ---
