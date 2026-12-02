@@ -1,0 +1,46 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Unity.Scripting.LifecycleManagement;
+using UnityEngine;
+
+namespace Vecerdi.CommandPalette;
+
+/// <summary>
+/// The palette's providers and what it remembers. Register a provider from an <c>[InitializeOnLoadMethod]</c>; the
+/// ones the package ships with are registered here.
+/// </summary>
+[NoAutoStaticsCleanup]
+public static class Palette {
+    /// <summary>Per user and per project, and never committed: Unity's UserSettings folder is ignored by convention.</summary>
+    private const string RecencyPath = "UserSettings/CommandPalette.Recent.txt";
+
+    private static readonly List<IPaletteListProvider> s_ListProviders = [new CommandsProvider()];
+    private static readonly List<IPaletteValueProvider> s_ValueProviders = [];
+    private static PaletteRecency? s_Recency;
+
+    public static void Register(IPaletteListProvider provider) => s_ListProviders.Add(provider);
+    public static void Register(IPaletteValueProvider provider) => s_ValueProviders.Add(provider);
+
+    internal static PaletteRecency Recency => s_Recency ??= LoadRecency();
+
+    internal static PaletteSearch CreateSearch() => new(s_ListProviders, s_ValueProviders, Recency);
+
+    private static PaletteRecency LoadRecency() {
+        var recency = new PaletteRecency();
+        try {
+            if (File.Exists(RecencyPath)) recency.Load(File.ReadAllLines(RecencyPath));
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            Debug.LogWarning($"Command Palette: could not read {RecencyPath}; recent items start empty. {ex.Message}");
+        }
+
+        recency.Changed += () => {
+            try {
+                File.WriteAllLines(RecencyPath, recency.Ids);
+            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                Debug.LogWarning($"Command Palette: could not write {RecencyPath}. {ex.Message}");
+            }
+        };
+        return recency;
+    }
+}

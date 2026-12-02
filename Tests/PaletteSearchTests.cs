@@ -163,8 +163,6 @@ public sealed class PaletteSearchTests {
 
         var copy = sections[0].Entries.Single().Item;
         Assert.That(copy.Title, Is.EqualTo("1"));
-        var outcome = copy.Actions[0].Run();
-        Assert.That(outcome.Kind, Is.EqualTo(PaletteOutcomeKind.Copy));
-        Assert.That(outcome.Text, Is.EqualTo("1"));
+        Assert.That(copy.Actions[0].CopyText, Is.EqualTo("1"));
     }
 }

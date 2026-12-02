@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Vecerdi.CommandPalette.Core;
 
 namespace Vecerdi.CommandPalette;
 
@@ -25,7 +24,7 @@ public sealed class PaletteItem {
     /// <summary>A few letters that select this item outright when typed exactly, such as <c>OS</c> for Open Scene.</summary>
     public string? ShortName { get; init; }
 
-    public IconResource Icon { get; init; }
+    public PaletteIcon Icon { get; init; }
 
     /// <summary>What the item can do, the default first. Empty when the item opens a <see cref="Page"/>.</summary>
     public IReadOnlyList<PaletteAction> Actions { get; init; } = [];
@@ -34,44 +33,27 @@ public sealed class PaletteItem {
     public PalettePage? Page { get; init; }
 }
 
-/// <summary>Something an item can do. <see cref="Run"/> says what the palette does afterwards.</summary>
+/// <summary>
+/// Something an item can do. By default the palette closes first and the action runs afterwards: an action that opens
+/// a window or changes the selection while the palette's own popup is closing breaks other editor windows.
+/// </summary>
 public sealed class PaletteAction {
-    public PaletteAction(string title, Func<PaletteOutcome> run) {
+    public PaletteAction(string title, Action run) {
         Title = title;
         Run = run;
     }
 
     public string Title { get; }
-    public Func<PaletteOutcome> Run { get; }
+    public Action Run { get; }
+
+    /// <summary>Run at once and leave the palette open, for an action whose effect shows in the palette itself.</summary>
+    public bool KeepOpen { get; init; }
+
+    /// <summary>Set on an action made by <see cref="Copy"/>: the text it puts on the clipboard.</summary>
+    public string? CopyText { get; private init; }
 
     /// <summary>An action that copies <paramref name="text"/> and closes the palette.</summary>
-    public static PaletteAction Copy(string title, string text) => new(title, () => PaletteOutcome.Copy(text));
-}
-
-public enum PaletteOutcomeKind {
-    /// <summary>Close the palette.</summary>
-    Close,
-
-    /// <summary>Leave the palette open as it is.</summary>
-    Stay,
-
-    /// <summary>Put <see cref="PaletteOutcome.Text"/> on the clipboard and close.</summary>
-    Copy,
-}
-
-/// <summary>What the palette does after an action ran.</summary>
-public readonly struct PaletteOutcome {
-    private PaletteOutcome(PaletteOutcomeKind kind, string? text) {
-        Kind = kind;
-        Text = text;
-    }
-
-    public PaletteOutcomeKind Kind { get; }
-    public string? Text { get; }
-
-    public static PaletteOutcome Close => new(PaletteOutcomeKind.Close, null);
-    public static PaletteOutcome Stay => new(PaletteOutcomeKind.Stay, null);
-    public static PaletteOutcome Copy(string text) => new(PaletteOutcomeKind.Copy, text);
+    public static PaletteAction Copy(string title, string text) => new(title, () => { }) { CopyText = text };
 }
 
 /// <summary>
