@@ -97,6 +97,43 @@ public sealed class ValueProviderTests {
         Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
     }
 
+    [TestCase("123.45 KB/s in MB/s", "0.12345 MB/s")]
+    [TestCase("123.45 kB/s", "123.45 kB/s")]
+    [TestCase("60 px/s * 2 s", "120px")]
+    [TestCase("10 MB per s in kB/s", "10000 kB/s")]
+    [TestCase("8 Mbps in MB/s", "1 MB/s")]
+    [TestCase("700 MB / 8 Mbps", "700 s")]
+    [TestCase("4 GB / 8 Mbps in min", "66.666667 min")]
+    [TestCase("1.5 h * 6 Mbps in GB", "4.05 GB")]
+    [TestCase("1 Mbit", "0.125 MB")]
+    public void UnitsCanStandInARate(string query, string expected) {
+        Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
+    }
+
+    [TestCase("2^10", "1024")]
+    [TestCase("-2^2", "-4")]
+    [TestCase("2^3^2", "512")]
+    [TestCase("4px^2", "16 px²")]
+    [TestCase("(2 s)^-1", "0.5 1/s")]
+    [TestCase("2*pi", "6.283185")]
+    [TestCase("tau/4", "1.570796")]
+    [TestCase("1.5 h", "90 min")]
+    [TestCase("250 us", "0.25 ms")]
+    [TestCase("0.2ms in ns", "200000 ns")]
+    public void Powers_Constants_AndMoreUnits(string query, string expected) {
+        Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
+    }
+
+    [TestCase("pi")]
+    [TestCase("s")]
+    [TestCase("kB/s")]
+    [TestCase("per")]
+    [TestCase("4px^0.5")]
+    [TestCase("2^px")]
+    public void StillNotAQuantity(string query) {
+        Assert.That(Evaluate(query), Is.Null);
+    }
+
     [TestCase("10 MB / 20s in MB/px")]
     [TestCase("10 MB / 20s in MB/parsec")]
     [TestCase("10 MB in MB/s")]
@@ -122,7 +159,7 @@ public sealed class ValueProviderTests {
 
     [Test]
     public void ATimeAtAFrameRate_OffersSecondsToo() {
-        Assert.That(Answer("01:30 at 24 fps"), Is.EqualTo("2160 frames | number=2160 | milliseconds=90000 ms | seconds=90 s | minutes=1.5 min"));
+        Assert.That(Answer("01:30 at 24 fps"), Is.EqualTo("2160 frames | number=2160 | milliseconds=90000 ms | seconds=90 s | minutes=1.5 min | hours=0.025 h"));
     }
 
     [TestCase("20% of 150", "30")]

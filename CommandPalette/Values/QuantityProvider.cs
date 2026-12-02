@@ -20,7 +20,7 @@ public sealed class QuantityProvider : IPaletteValueProvider {
     private static readonly Regex s_Target = new(@"^(?<left>.+?)\s+(?:to|in|as)\s+(?<target>\S+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex s_Rate = new(@"^(?<left>.+?)\s+(?:at|@)\s*(?<rate>\d*\.?\d+)\s*fps$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex s_Timecode = new(@"^\d+:\d{2}(?::\d{2}){0,2}$", RegexOptions.CultureInvariant);
-    private static readonly Regex s_TrailingUnit = new(@"^(?<left>.*[^\sa-z°])\s+(?<unit>[a-z°]+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex s_TrailingUnit = new(@"^(?<left>.*[^\s\p{L}°])\s+(?<unit>[\p{L}°]+)$", RegexOptions.CultureInvariant);
 
     private readonly Dictionary<string, QuantityUnit> m_Units = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<QuantityUnit> m_UnitList = [];
@@ -42,6 +42,9 @@ public sealed class QuantityProvider : IPaletteValueProvider {
         Add(new QuantityUnit("ms", "Milliseconds", Measure.OfTime, () => 1.0, "fps"));
         m_Seconds = Add(new QuantityUnit("s", "Seconds", Measure.OfTime, () => 1000.0, "ms"), "sec");
         Add(new QuantityUnit("min", "Minutes", Measure.OfTime, () => 60_000.0, "s"));
+        Add(new QuantityUnit("h", "Hours", Measure.OfTime, () => 3_600_000.0, "min"), "hr", "hour", "hours");
+        Add(new QuantityUnit("µs", "Microseconds", Measure.OfTime, () => 0.001, "ms"), "us", "μs");
+        Add(new QuantityUnit("ns", "Nanoseconds", Measure.OfTime, () => 0.000_001, "ms"));
 
         // Frames are a count, and a frame rate is frames per time (here, per millisecond).
         m_Frames = Add(new QuantityUnit("frames", "Frames", Measure.OfFrames, () => 1.0, "ms"), "frame", "f");
@@ -60,6 +63,20 @@ public sealed class QuantityProvider : IPaletteValueProvider {
         Add(new QuantityUnit("KiB", "Kibibytes", Measure.OfData, () => 1024.0, "kB"));
         Add(new QuantityUnit("MiB", "Mebibytes", Measure.OfData, () => 1024.0 * 1024.0, "MB"));
         Add(new QuantityUnit("GiB", "Gibibytes", Measure.OfData, () => 1024.0 * 1024.0 * 1024.0, "GB"));
+        Add(new QuantityUnit("TB", "Terabytes", Measure.OfData, () => 1e12, "GiB"));
+        Add(new QuantityUnit("TiB", "Tebibytes", Measure.OfData, () => 1024.0 * 1024.0 * 1024.0 * 1024.0, "GB"));
+
+        // Bits, spelled out: unit names ignore case, so "Mb" could not be told from "MB".
+        Add(new QuantityUnit("bit", "Bits", Measure.OfData, () => 0.125, "B"), "bits");
+        Add(new QuantityUnit("kbit", "Kilobits", Measure.OfData, () => 125.0, "kB"));
+        Add(new QuantityUnit("Mbit", "Megabits", Measure.OfData, () => 125_000.0, "MB"));
+        Add(new QuantityUnit("Gbit", "Gigabits", Measure.OfData, () => 125_000_000.0, "GB"));
+
+        // Bit rates, in bytes per millisecond.
+        var dataRate = Measure.OfData / Measure.OfTime;
+        Add(new QuantityUnit("kbps", "Kilobits per second", dataRate, () => 0.125));
+        Add(new QuantityUnit("Mbps", "Megabits per second", dataRate, () => 125.0));
+        Add(new QuantityUnit("Gbps", "Gigabits per second", dataRate, () => 125_000.0));
     }
 
     private QuantityUnit Add(QuantityUnit unit, params string[] otherSpellings) {
@@ -72,7 +89,13 @@ public sealed class QuantityProvider : IPaletteValueProvider {
     private QuantityUnit? FindUnit(string spelling) => m_Units.GetValueOrDefault(spelling);
 
     /// <summary>The unit a product or quotient is shown in when it measures exactly this: seconds for a time, else the first unit listed for the measure.</summary>
-    private QuantityUnit? UnitFor(Measure measure) => measure == Measure.OfTime ? m_Seconds : m_UnitList.FirstOrDefault(unit => unit.Measure == measure);
+    /// <remarks>Only the base measures and the frame rate have one: megabytes over seconds stays "MB/s", it doesn't become kilobits per second.</remarks>
+    private QuantityUnit? UnitFor(Measure measure) {
+        if (measure == Measure.OfTime) return m_Seconds;
+
+        var named = measure == Measure.OfLength || measure == Measure.OfAngle || measure == Measure.OfData || measure == Measure.OfFrames || measure == Measure.OfFrameRate;
+        return named ? m_UnitList.First(unit => unit.Measure == measure) : null;
+    }
 
     public PaletteValue? TryEvaluate(string query) {
         query = query.Trim();

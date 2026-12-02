@@ -31,6 +31,8 @@ internal enum ExpressionParts {
 /// (<c>mm:ss</c>, <c>hh:mm:ss</c>, <c>hh:mm:ss:ff</c>), which is a time.</item>
 /// <item>A unit follows its number or a closing parenthesis directly, or after one space. A letter anywhere else is
 /// never read as a unit.</item>
+/// <item>After <c>*</c> or <c>/</c> a unit can stand without a number, as one of it: <c>123 kB/s</c>.
+/// <c>per</c> divides, <c>^</c> raises to a power, and <c>pi</c> and <c>tau</c> are numbers.</item>
 /// <item><c>+</c> and <c>-</c> need both sides to measure the same thing and answer in the left side's unit.
 /// <c>*</c> and <c>/</c> combine units, and a combination with no name of its own is kept as written
 /// (<c>MB/s</c>).</item>
@@ -116,11 +118,13 @@ internal ref struct QuantityExpression {
                 power = -1;
             } else if (value.IsPercent && TakeWord("of")) {
                 power = 1;
+            } else if (TakeWord("per")) {
+                power = -1;
             } else {
                 return true;
             }
 
-            if (!Atom(out var right)) return false;
+            if (!Atom(out var right, allowBareUnit: true)) return false;
 
             var units = value.Units.Concat(right.Units.Select(term => (term.Unit, term.Exponent * power)));
             value = new Quantity(power == 1 ? value.BaseValue * right.BaseValue : value.BaseValue / right.BaseValue, Simplify(units));
@@ -128,7 +132,8 @@ internal ref struct QuantityExpression {
         }
     }
 
-    private bool Atom(out Quantity value) {
+    /// <param name="allowBareUnit">Whether a unit may stand without a number, as one of it: the "s" of "kB/s".</param>
+    private bool Atom(out Quantity value, bool allowBareUnit = false) {
         value = default;
 
         // Nesting is bounded so that a long run of "(" or "-" can't overflow the stack.
@@ -141,17 +146,59 @@ internal ref struct QuantityExpression {
                 return true;
             }
 
-            if (Take('(')) {
-                if (!Sum(out value) || !Take(')')) return false;
+            if (!Primary(out value, allowBareUnit)) return false;
 
-                // "(1024 * 3) MB": a unit after the parenthesis applies to what is inside, if that is a plain number.
-                return !value.Measure.IsNone || value.IsPercent || Unit(ref value);
-            }
-
-            return Number(out value) && Unit(ref value);
+            // Binds tighter than the minus above, and to the right: -2^2 is -4, 2^3^2 is 2^9.
+            return !Take('^') || Atom(out var exponent) && Raise(ref value, exponent);
         } finally {
             m_Depth--;
         }
+    }
+
+    private bool Primary(out Quantity value, bool allowBareUnit) {
+        if (Take('(')) {
+            if (!Sum(out value) || !Take(')')) return false;
+
+            // "(1024 * 3) MB": a unit after the parenthesis applies to what is inside, if that is a plain number.
+            return !value.Measure.IsNone || value.IsPercent || Unit(ref value);
+        }
+
+        if (Number(out value)) return Unit(ref value);
+
+        return allowBareUnit && BareUnit(out value);
+    }
+
+    /// <summary>A unit on its own, as one of it.</summary>
+    private bool BareUnit(out Quantity value) {
+        value = default;
+        SkipSpaces();
+
+        var end = m_Position;
+        while (end < m_Text.Length && (char.IsLetter(m_Text[end]) || m_Text[end] == '°')) end++;
+        if (end == m_Position || m_FindUnit(m_Text[m_Position..end].ToString()) is not { } unit) return false;
+
+        m_Position = end;
+        Parts |= ExpressionParts.Unit;
+        value = new Quantity(unit.Factor(), [(unit, 1)]);
+        return true;
+    }
+
+    /// <summary>Raise to a plain number; a quantity with units only to a small whole power, which its units take too.</summary>
+    private bool Raise(ref Quantity value, Quantity exponent) {
+        if (!exponent.Measure.IsNone || exponent.IsPercent || value.IsPercent) return false;
+
+        var power = exponent.BaseValue;
+        if (value.Units.Count == 0) {
+            value = new Quantity(Math.Pow(value.BaseValue, power), []);
+        } else {
+            if (power != Math.Round(power) || Math.Abs(power) > 6.0) return false;
+
+            var whole = (int)power;
+            value = new Quantity(Math.Pow(value.BaseValue, whole), whole == 0 ? [] : value.Units.Select(term => (term.Unit, term.Exponent * whole)).ToList());
+        }
+
+        Parts |= ExpressionParts.Operator;
+        return true;
     }
 
     private bool Number(out Quantity value) {
@@ -178,6 +225,14 @@ internal ref struct QuantityExpression {
         }
 
         if (Timecode(rest, out value)) return true;
+
+        foreach (var (name, constant) in new[] { ("pi", Math.PI), ("tau", Math.PI * 2.0) }) {
+            if (!rest.StartsWith(name, StringComparison.OrdinalIgnoreCase) || rest.Length > name.Length && char.IsLetterOrDigit(rest[name.Length])) continue;
+
+            m_Position += name.Length;
+            value = new Quantity(constant, []);
+            return true;
+        }
 
         var end = 0;
         var seenPoint = false;
