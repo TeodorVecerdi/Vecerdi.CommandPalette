@@ -115,8 +115,22 @@ public sealed class PaletteWindow : EditorWindow {
         // The one keyboard path: before the text field sees the key.
         root.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
 
+        // UI Toolkit also turns Enter, Escape and the arrows into navigation events of their own. Left alone, each
+        // Enter moves the focus between the text field and its input, so every other page opened without a caret.
+        root.RegisterCallback<NavigationSubmitEvent>(Swallow, TrickleDown.TrickleDown);
+        root.RegisterCallback<NavigationCancelEvent>(Swallow, TrickleDown.TrickleDown);
+        root.RegisterCallback<NavigationMoveEvent>(Swallow, TrickleDown.TrickleDown);
+
         Rebuild();
-        m_Field.schedule.Execute(() => m_Field.Focus());
+        m_Field.schedule.Execute(() => {
+            m_Field.Focus();
+            rootVisualElement.EnableInClassList("palette--square", !WindowChrome.Round(this, new Color32(20, 20, 20, 255)));
+        });
+    }
+
+    private void Swallow(EventBase evt) {
+        evt.StopImmediatePropagation();
+        rootVisualElement.focusController?.IgnoreEvent(evt);
     }
 
     // --- Building the list ---
@@ -322,6 +336,7 @@ public sealed class PaletteWindow : EditorWindow {
             // Setting the same value raises no change event, so rebuild either way.
             m_Field.SetValueWithoutNotify("");
             Rebuild();
+            m_Field.Focus();
             return;
         }
 
@@ -428,6 +443,7 @@ public sealed class PaletteWindow : EditorWindow {
         m_Page = null;
         m_Selected = 0;
         Rebuild();
+        m_Field.Focus();
     }
 
     // --- Size ---
