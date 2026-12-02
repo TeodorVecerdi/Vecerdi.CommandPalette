@@ -51,6 +51,10 @@ other forms.
 | `2*(3+4.5)` | 15 |
 | `16px`, `1.5rem`, `1920/16 px to rem` | rem, px, Tailwind spacing steps |
 | `90 frames in ms`, `16.667ms`, `60fps` | milliseconds, frames, frames per second |
+| `10s * 60fps`, `4 * 01:30`, `01:30 at 24 fps` | 600 frames, 360 s, 2160 frames |
+| `1rem + 4px`, `1rem + 4px in px` | 1.25rem, 20px |
+| `100 MB / 10 s` | 10 MB/s |
+| `20% of 150`, `150 + 20%` | 30, 180 |
 | `90deg`, `0.5 turn` | radians, degrees |
 | `512 MB in GiB` | sizes in decimal and binary multiples |
 | `0xFF`, `255 to hex`, `5 to bin` | the number in the other bases |
@@ -60,6 +64,11 @@ other forms.
 | `text-lg`, `p-4`, `max-w-2xl` | Tailwind's named sizes in pixels and rem |
 | `1920x1080` | the aspect ratio, 16:9 |
 | `2048x2048 rgba32` | texture memory, with and without mipmaps |
+
+Every number in an expression can carry its own unit. Adding and subtracting need both sides to measure the same
+thing, and answer in the left side's unit; multiplying and dividing combine units, and a combination with no name of
+its own is shown as it comes out. End with `in <unit>` to choose the unit, or `at <n> fps` to convert between frames
+and time at a rate other than the one in the settings.
 
 Colours are read as hex (3, 4, 6 or 8 digits), `rgb()`, `rgba()`, `hsv()` or `hsl()`, and copied as any of those, or
 as a `Color` or `Color32` constructor. Add `to hsv` (or another form) to ask for one directly.

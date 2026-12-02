@@ -8,125 +8,198 @@ using Unity.Scripting.LifecycleManagement;
 namespace Vecerdi.CommandPalette.Values;
 
 /// <summary>
-/// Answers a number with a unit, optionally converted (<c>16px</c>, <c>1920/16 px to rem</c>, <c>90 frames in ms</c>),
-/// plain arithmetic (<c>2*(3+4.5)</c>), numbers in other bases (<c>0xFF</c>, <c>255 to bin</c>), percentages,
-/// decibels and timecodes.
+/// Answers arithmetic on numbers and quantities: <c>2*(3+4.5)</c>, <c>16px</c>, <c>1920/16 px to rem</c>,
+/// <c>10s * 60fps</c>, <c>4 * 01:30</c>, <c>100 MB / 10 s</c>, <c>150 + 20%</c>. Also numbers in other bases
+/// (<c>0xFF</c>, <c>255 to bin</c>), percentages and decibels. The arithmetic itself is
+/// <see cref="QuantityExpression"/>; this decides what unit to answer in and how to show it.
 /// </summary>
 [NoAutoStaticsCleanup]
 public sealed class QuantityProvider : IPaletteValueProvider {
     private const string Section = "Calculator";
 
-    /// <summary>A unit: what it is called, what it measures, and how many of that dimension's base unit one of it is.</summary>
-    private sealed record Unit(string Symbol, string Name, string Dimension, Func<double> Factor, string? DefaultTarget = null, bool Attached = false);
-
     private static readonly Regex s_Target = new(@"^(?<left>.+?)\s+(?:to|in|as)\s+(?<target>\S+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex s_Timecode = new(@"^(?<a>\d+):(?<b>\d{2})(?::(?<c>\d{2}))?(?::(?<d>\d{2}))?$", RegexOptions.CultureInvariant);
+    private static readonly Regex s_Rate = new(@"^(?<left>.+?)\s+(?:at|@)\s*(?<rate>\d*\.?\d+)\s*fps$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex s_Timecode = new(@"^\d+:\d{2}(?::\d{2}){0,2}$", RegexOptions.CultureInvariant);
+    private static readonly Regex s_TrailingUnit = new(@"^(?<left>.*[^\sa-z°])\s+(?<unit>[a-z°]+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    private readonly Dictionary<string, Unit> m_Units = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, QuantityUnit> m_Units = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<QuantityUnit> m_UnitList = [];
     private readonly Func<double> m_FramesPerSecond;
+    private readonly QuantityUnit m_Seconds;
+    private readonly QuantityUnit m_Frames;
 
     /// <param name="pixelsPerRem">How many pixels one rem is.</param>
-    /// <param name="framesPerSecond">The frame rate that frames convert at.</param>
+    /// <param name="framesPerSecond">The frame rate that frames convert to time at, unless the query names one.</param>
     public QuantityProvider(Func<double> pixelsPerRem, Func<double> framesPerSecond) {
         m_FramesPerSecond = framesPerSecond;
 
         // Lengths, in pixels. "tw" is Tailwind's spacing step, a quarter rem.
-        Add(new Unit("px", "Pixels", "length", () => 1.0, "rem", Attached: true));
-        Add(new Unit("rem", "Rem", "length", pixelsPerRem, "px", Attached: true));
-        Add(new Unit("tw", "Tailwind spacing", "length", () => pixelsPerRem() / 4.0, "px", Attached: true));
+        Add(new QuantityUnit("px", "Pixels", Measure.OfLength, () => 1.0, "rem", Attached: true));
+        Add(new QuantityUnit("rem", "Rem", Measure.OfLength, pixelsPerRem, "px", Attached: true));
+        Add(new QuantityUnit("tw", "Tailwind spacing", Measure.OfLength, () => pixelsPerRem() / 4.0, "px", Attached: true));
 
-        // Times, in milliseconds. Frames per second is not a factor of this dimension; see Convert.
-        Add(new Unit("ms", "Milliseconds", "time", () => 1.0, "fps"));
-        Add(new Unit("s", "Seconds", "time", () => 1000.0, "ms"), "sec");
-        Add(new Unit("min", "Minutes", "time", () => 60_000.0, "s"));
-        Add(new Unit("frames", "Frames", "time", () => 1000.0 / framesPerSecond(), "ms"), "frame", "f");
-        Add(new Unit("fps", "Frames per second", "time", () => 1.0, "ms"));
+        // Times, in milliseconds.
+        Add(new QuantityUnit("ms", "Milliseconds", Measure.OfTime, () => 1.0, "fps"));
+        m_Seconds = Add(new QuantityUnit("s", "Seconds", Measure.OfTime, () => 1000.0, "ms"), "sec");
+        Add(new QuantityUnit("min", "Minutes", Measure.OfTime, () => 60_000.0, "s"));
+
+        // Frames are a count, and a frame rate is frames per time (here, per millisecond).
+        m_Frames = Add(new QuantityUnit("frames", "Frames", Measure.OfFrames, () => 1.0, "ms"), "frame", "f");
+        Add(new QuantityUnit("fps", "Frames per second", Measure.OfFrameRate, () => 0.001, "ms"));
 
         // Angles, in degrees.
-        Add(new Unit("deg", "Degrees", "angle", () => 1.0, "rad"), "°");
-        Add(new Unit("rad", "Radians", "angle", () => 180.0 / Math.PI, "deg"));
-        Add(new Unit("turn", "Turns", "angle", () => 360.0, "deg"), "turns");
+        Add(new QuantityUnit("deg", "Degrees", Measure.OfAngle, () => 1.0, "rad"), "°");
+        Add(new QuantityUnit("rad", "Radians", Measure.OfAngle, () => 180.0 / Math.PI, "deg"));
+        Add(new QuantityUnit("turn", "Turns", Measure.OfAngle, () => 360.0, "deg"), "turns");
 
         // Sizes, in bytes.
-        Add(new Unit("B", "Bytes", "data", () => 1.0, "KiB"), "bytes", "byte");
-        Add(new Unit("kB", "Kilobytes", "data", () => 1e3, "KiB"));
-        Add(new Unit("MB", "Megabytes", "data", () => 1e6, "MiB"));
-        Add(new Unit("GB", "Gigabytes", "data", () => 1e9, "GiB"));
-        Add(new Unit("KiB", "Kibibytes", "data", () => 1024.0, "kB"));
-        Add(new Unit("MiB", "Mebibytes", "data", () => 1024.0 * 1024.0, "MB"));
-        Add(new Unit("GiB", "Gibibytes", "data", () => 1024.0 * 1024.0 * 1024.0, "GB"));
+        Add(new QuantityUnit("B", "Bytes", Measure.OfData, () => 1.0, "KiB"), "bytes", "byte");
+        Add(new QuantityUnit("kB", "Kilobytes", Measure.OfData, () => 1e3, "KiB"));
+        Add(new QuantityUnit("MB", "Megabytes", Measure.OfData, () => 1e6, "MiB"));
+        Add(new QuantityUnit("GB", "Gigabytes", Measure.OfData, () => 1e9, "GiB"));
+        Add(new QuantityUnit("KiB", "Kibibytes", Measure.OfData, () => 1024.0, "kB"));
+        Add(new QuantityUnit("MiB", "Mebibytes", Measure.OfData, () => 1024.0 * 1024.0, "MB"));
+        Add(new QuantityUnit("GiB", "Gibibytes", Measure.OfData, () => 1024.0 * 1024.0 * 1024.0, "GB"));
     }
 
-    private void Add(Unit unit, params string[] otherSpellings) {
+    private QuantityUnit Add(QuantityUnit unit, params string[] otherSpellings) {
+        m_UnitList.Add(unit);
         m_Units[unit.Symbol] = unit;
         foreach (var spelling in otherSpellings) m_Units[spelling] = unit;
+        return unit;
     }
+
+    private QuantityUnit? FindUnit(string spelling) => m_Units.GetValueOrDefault(spelling);
+
+    /// <summary>The unit a product or quotient is shown in when it measures exactly this: seconds for a time, else the first unit listed for the measure.</summary>
+    private QuantityUnit? UnitFor(Measure measure) => measure == Measure.OfTime ? m_Seconds : m_UnitList.FirstOrDefault(unit => unit.Measure == measure);
 
     public PaletteValue? TryEvaluate(string query) {
         query = query.Trim();
         if (query.Length == 0) return null;
 
-        if (Timecode(query) is { } timecode) return timecode;
-
-        var match = s_Target.Match(query);
-        var left = match.Success ? match.Groups["left"].Value : query;
-        var target = match.Success ? match.Groups["target"].Value : null;
-
-        // A plain number first: "0xff" is 255, not 0x0f frames.
-        if (Arithmetic.TryEvaluate(left, out var plain, out var parts)) return Plain(query, left, plain, parts, target);
-
-        // Otherwise the longest unit the text ends with, after a number.
-        for (var start = FirstUnitCharacter(left); start < left.Length; start++) {
-            var spelling = left[start..];
-            if (spelling == "%") return Arithmetic.TryEvaluate(left.AsSpan(0, start), out var percent, out _) && target is null ? Percent(query, percent) : null;
-            if (spelling.Equals("db", StringComparison.OrdinalIgnoreCase)) {
-                return Arithmetic.TryEvaluate(left.AsSpan(0, start), out var decibels, out _) && target is null or "linear" ? Decibels(query, decibels) : null;
-            }
-
-            if (!m_Units.TryGetValue(spelling, out var unit) || !Arithmetic.TryEvaluate(left.AsSpan(0, start), out var value, out _)) continue;
-
-            return Convert(query, value, unit, target);
+        // "... at 24 fps": the frame rate for this one query.
+        var rateMatch = s_Rate.Match(query);
+        var hasRate = rateMatch.Success;
+        var framesPerSecond = m_FramesPerSecond();
+        var text = query;
+        if (hasRate) {
+            text = rateMatch.Groups["left"].Value;
+            framesPerSecond = double.Parse(rateMatch.Groups["rate"].Value, CultureInfo.InvariantCulture);
+            if (framesPerSecond <= 0.0) return null;
         }
 
-        return null;
-    }
+        if (!hasRate && s_Timecode.IsMatch(text)) return Timecode(query, framesPerSecond);
 
-    /// <summary>Where the text's trailing run of letters (a unit's spelling) begins.</summary>
-    private static int FirstUnitCharacter(string text) {
-        var start = text.Length;
-        while (start > 0 && (char.IsLetter(text[start - 1]) || text[start - 1] is '%' or '°')) start--;
-        return start;
-    }
+        var targetMatch = s_Target.Match(text);
+        var left = targetMatch.Success ? targetMatch.Groups["left"].Value : text;
+        var target = targetMatch.Success ? targetMatch.Groups["target"].Value : null;
 
-    // --- Units ---
-
-    private PaletteValue? Convert(string query, double value, Unit from, string? target) {
-        if (!m_Units.TryGetValue(target ?? from.DefaultTarget!, out var to) || to.Dimension != from.Dimension) return null;
-
-        var answer = ConvertValue(value, from, to);
-        if (answer is null) return null;
-
-        // The same quantity in the dimension's other units, as copy rows.
-        var forms = new List<(string, string)> { ("number", Format(answer.Value)) };
-        foreach (var other in m_Units.Values.Distinct().Where(unit => unit.Dimension == from.Dimension && unit != from && unit != to).Take(4)) {
-            if (ConvertValue(value, from, other) is { } converted) forms.Add((other.Name.ToLowerInvariant(), Show(converted, other)));
+        if (left.EndsWith("db", StringComparison.OrdinalIgnoreCase) && !hasRate && target is null or "linear"
+            && Evaluate(left.AsSpan(0, left.Length - 2), framesPerSecond, out var decibels, out _) && decibels.Measure.IsNone && !decibels.IsPercent) {
+            return Decibels(query, decibels.BaseValue);
         }
 
-        return new PaletteValue(Section, target is null ? Show(value, from) : query, target is null ? from.Name : "Expression", Show(answer.Value, to), to.Name) { Forms = forms };
+        if (!EvaluateWithTrailingUnit(left, framesPerSecond, out var value, out var parts)) return null;
+
+        if (value.IsPercent) return target is null && !hasRate ? Percent(query, value.BaseValue * 100.0) : null;
+        if (value.Measure.IsNone) return hasRate ? null : Plain(query, left, value.BaseValue, parts, target);
+
+        return Answer(query, value, parts, target, hasRate, framesPerSecond);
     }
 
-    private static double? ConvertValue(double value, Unit from, Unit to) {
-        // A rate is the reciprocal of a duration: 16.667 ms is 60 fps.
-        var milliseconds = from.Symbol == "fps" ? 1000.0 / value : value * from.Factor();
-        var result = to.Symbol == "fps" ? 1000.0 / milliseconds : milliseconds / to.Factor();
+    private bool Evaluate(ReadOnlySpan<char> text, double framesPerSecond, out Quantity value, out ExpressionParts parts) =>
+        QuantityExpression.TryEvaluate(text, FindUnit, UnitFor, framesPerSecond, out value, out parts);
+
+    /// <summary>
+    /// Evaluate, reading a lone unit at the very end after a space as the unit of the whole expression:
+    /// <c>1920/16 px</c> is 120 pixels, not 1920 divided by 16 pixels.
+    /// </summary>
+    private bool EvaluateWithTrailingUnit(string text, double framesPerSecond, out Quantity value, out ExpressionParts parts) {
+        var trailing = s_TrailingUnit.Match(text);
+        if (trailing.Success && FindUnit(trailing.Groups["unit"].Value) is { } unit
+            && Evaluate(trailing.Groups["left"].Value, framesPerSecond, out var whole, out parts)
+            && parts.HasFlag(ExpressionParts.Operator) && !parts.HasFlag(ExpressionParts.Unit) && !whole.IsPercent) {
+            value = new Quantity(whole.BaseValue * unit.Factor(), [(unit, 1)]);
+            parts |= ExpressionParts.Unit;
+            return true;
+        }
+
+        return Evaluate(text, framesPerSecond, out value, out parts);
+    }
+
+    // --- Quantities ---
+
+    private PaletteValue? Answer(string query, Quantity value, ExpressionParts parts, string? target, bool hasRate, double framesPerSecond) {
+        var lone = !parts.HasFlag(ExpressionParts.Operator) ? value.SingleUnit : null;
+
+        // What to answer in: the unit asked for; else, at a named frame rate, frames for a time and seconds for
+        // frames; else a lone value's usual counterpart (16px in rem); else the unit the arithmetic came out in.
+        QuantityUnit? to = null;
+        if (target is not null) {
+            if (!m_Units.TryGetValue(target, out to)) return null;
+        } else if (hasRate && value.Measure == Measure.OfTime) {
+            to = m_Frames;
+        } else if (hasRate && value.Measure == Measure.OfFrames) {
+            to = m_Seconds;
+        } else if (lone?.DefaultTarget is { } usual) {
+            to = m_Units[usual];
+        }
+
+        var asked = target is not null || hasRate;
+        var input = lone is not null && !asked ? Show(value.Value, lone) : query;
+        var inputLabel = lone is not null && !asked ? lone.Name : "Expression";
+
+        if (to is null) {
+            // No unit to convert to: the result as it came out, units and all.
+            var shown = value.SingleUnit is { } own ? Show(value.Value, own) : $"{Format(value.Value)} {value.Symbol}";
+            return new PaletteValue(Section, input, inputLabel, shown, value.SingleUnit?.Name ?? "Result") { Forms = Forms(value, value.SingleUnit, null, framesPerSecond) };
+        }
+
+        if (Convert(value, to, framesPerSecond) is not { } answer) return null;
+
+        return new PaletteValue(Section, input, inputLabel, Show(answer, to), to.Name) {
+            // When the unit was asked for, the value in its own unit is worth a row too ("01:30 at 24 fps" in seconds).
+            Forms = Forms(value, asked ? null : lone, to, framesPerSecond, answer),
+        };
+    }
+
+    /// <summary>
+    /// <paramref name="value"/> in <paramref name="to"/>, or null when they don't measure the same thing. Frames and
+    /// time convert through the frame rate, and a duration and a rate are each other's reciprocal (16.667 ms is
+    /// 60 fps).
+    /// </summary>
+    private static double? Convert(Quantity value, QuantityUnit to, double framesPerSecond) {
+        var from = value.Measure;
+        var framesPerMillisecond = framesPerSecond / 1000.0;
+
+        double inBase;
+        if (from == to.Measure) inBase = value.BaseValue;
+        else if (from == Measure.OfTime && to.Measure == Measure.OfFrames) inBase = value.BaseValue * framesPerMillisecond;
+        else if (from == Measure.OfFrames && to.Measure == Measure.OfTime) inBase = value.BaseValue / framesPerMillisecond;
+        else if (from == Measure.OfTime && to.Measure == Measure.OfFrameRate || from == Measure.OfFrameRate && to.Measure == Measure.OfTime) inBase = 1.0 / value.BaseValue;
+        else return null;
+
+        var result = inBase / to.Factor();
         return double.IsNaN(result) || double.IsInfinity(result) ? null : result;
     }
 
-    private static string Show(double value, Unit unit) => unit.Attached ? Format(value) + unit.Symbol : $"{Format(value)} {unit.Symbol}";
+    /// <summary>The copy rows under a quantity: the bare number, and the same quantity in the other units of its measure.</summary>
+    private List<(string, string)> Forms(Quantity value, QuantityUnit? from, QuantityUnit? to, double framesPerSecond, double? answer = null) {
+        var forms = new List<(string, string)> { ("number", Format(answer ?? value.Value)) };
+        var measure = value.Measure;
+        foreach (var other in m_UnitList.Where(unit => unit.Measure == measure && unit != from && unit != to).Take(4)) {
+            if (Convert(value, other, framesPerSecond) is { } converted) forms.Add((other.Name.ToLowerInvariant(), Show(converted, other)));
+        }
+
+        return forms;
+    }
+
+    private static string Show(double value, QuantityUnit unit) => unit.Attached ? Format(value) + unit.Symbol : $"{Format(value)} {unit.Symbol}";
 
     // --- Plain numbers ---
 
-    private static PaletteValue? Plain(string query, string expression, double value, Arithmetic.Parts parts, string? target) {
+    private static PaletteValue? Plain(string query, string expression, double value, ExpressionParts parts, string? target) {
         var whole = Math.Abs(value - Math.Round(value)) < 1e-9 && Math.Abs(value) < 1e15 ? (long?)Math.Round(value) : null;
 
         switch (target?.ToLowerInvariant()) {
@@ -145,15 +218,16 @@ public sealed class QuantityProvider : IPaletteValueProvider {
         }
 
         // A bare decimal number isn't a question. Something to work out, or a number in another base, is.
-        if (parts == Arithmetic.Parts.None) return null;
+        if (!parts.HasFlag(ExpressionParts.Operator) && !parts.HasFlag(ExpressionParts.OtherBase)) return null;
 
         var forms = new List<(string, string)>();
-        if (whole is { } integer && parts.HasFlag(Arithmetic.Parts.OtherBase)) {
+        if (whole is { } integer && parts.HasFlag(ExpressionParts.OtherBase)) {
             forms.Add(("hexadecimal", Hex(integer)));
             forms.Add(("binary", Binary(integer)));
         }
 
-        return new PaletteValue(Section, expression, parts.HasFlag(Arithmetic.Parts.Operator) ? "Expression" : "Number", Format(value), parts.HasFlag(Arithmetic.Parts.Operator) ? "Result" : "Decimal") { Forms = forms };
+        var worked = parts.HasFlag(ExpressionParts.Operator);
+        return new PaletteValue(Section, expression, worked ? "Expression" : "Number", Format(value), worked ? "Result" : "Decimal") { Forms = forms };
     }
 
     private static string Hex(long value) => value < 0 ? "-0x" + (-value).ToString("X", CultureInfo.InvariantCulture) : "0x" + value.ToString("X", CultureInfo.InvariantCulture);
@@ -169,21 +243,13 @@ public sealed class QuantityProvider : IPaletteValueProvider {
     private static PaletteValue Decibels(string query, double decibels) =>
         new(Section, query, "Decibels", Format(Math.Pow(10.0, decibels / 20.0)), "Linear volume");
 
-    /// <summary>mm:ss, hh:mm:ss or hh:mm:ss:ff as seconds, with the frame count at the configured rate.</summary>
-    private PaletteValue? Timecode(string query) {
-        var match = s_Timecode.Match(query);
-        if (!match.Success) return null;
+    /// <summary>A timecode on its own, as seconds, with the frame count at the configured rate.</summary>
+    private PaletteValue? Timecode(string query, double framesPerSecond) {
+        if (!Evaluate(query, framesPerSecond, out var time, out _)) return null;
 
-        var fields = new[] { "a", "b", "c", "d" }.Where(name => match.Groups[name].Success).Select(name => double.Parse(match.Groups[name].Value, CultureInfo.InvariantCulture)).ToArray();
-        var fps = m_FramesPerSecond();
-        var seconds = fields.Length switch {
-            2 => fields[0] * 60.0 + fields[1],
-            3 => fields[0] * 3600.0 + fields[1] * 60.0 + fields[2],
-            _ => fields[0] * 3600.0 + fields[1] * 60.0 + fields[2] + fields[3] / fps,
-        };
-
-        return new PaletteValue(Section, query, fields.Length == 4 ? "Timecode with frames" : "Timecode", $"{Format(seconds)} s", "Seconds") {
-            Forms = [($"frames at {Format(fps)} fps", Format(Math.Round(seconds * fps))), ("milliseconds", $"{Format(seconds * 1000.0)} ms")],
+        var seconds = time.BaseValue / 1000.0;
+        return new PaletteValue(Section, query, query.Count(c => c == ':') == 3 ? "Timecode with frames" : "Timecode", $"{Format(seconds)} s", "Seconds") {
+            Forms = [($"frames at {Format(framesPerSecond)} fps", Format(Math.Round(seconds * framesPerSecond))), ("milliseconds", $"{Format(seconds * 1000.0)} ms")],
         };
     }
 
