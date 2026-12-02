@@ -74,7 +74,9 @@ internal static class BuiltInCommands {
 
     private static IEnumerable<PaletteChoice<EditorWindow>> OpenWindows() =>
         Resources.FindObjectsOfTypeAll<EditorWindow>()
-            .Where(window => window is not PaletteWindow)
+            // Not the palette itself, and not the editor's own chrome (the main toolbar is a window too), which has no
+            // title of its own and shows up under its type's name.
+            .Where(window => window is not PaletteWindow && window.titleContent.text.Trim() is { Length: > 0 } title && title != window.GetType().FullName)
             .Select(window => new PaletteChoice<EditorWindow>(window, window.titleContent.text.Trim()) {
                 Subtitle = window.GetType().FullName,
                 Icon = PaletteIcon.FromTexture(window.titleContent.image),

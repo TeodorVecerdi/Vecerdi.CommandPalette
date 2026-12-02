@@ -201,6 +201,7 @@ public sealed class PaletteSearch {
     private static PaletteEntry CopyEntry(PaletteValue value, (string Name, string Text) form) {
         var item = new PaletteItem($"value:{value.Section}:{form.Name}", form.Text) {
             Subtitle = $"Copy as {form.Name}",
+            Icon = PaletteIcon.Editor("Clipboard"),
             Actions = [PaletteAction.Copy("Copy", form.Text)],
         };
         return new PaletteEntry(item, 0, []);

@@ -24,6 +24,7 @@ public sealed class PaletteWindow : EditorWindow {
     /// <summary>Something the selection can rest on: an item's row, or a value's card.</summary>
     private sealed record Selectable(VisualElement Element, PaletteItem? Item, PaletteValue? Value);
 
+    private static readonly PaletteIcon s_FallbackIcon = PaletteIcon.Editor("d_CustomTool");
     private static StyleSheet? s_StyleSheet;
 
     private PaletteSearch m_Search = null!;
@@ -195,7 +196,8 @@ public sealed class PaletteWindow : EditorWindow {
         var row = new VisualElement();
         row.AddToClassList("palette__row");
 
-        var icon = new Image { image = item.Icon.GetTexture(), scaleMode = ScaleMode.ScaleToFit };
+        // Every row gets an icon, so the titles line up and none looks unfinished.
+        var icon = new Image { image = item.Icon.GetTexture() ?? s_FallbackIcon.GetTexture(), scaleMode = ScaleMode.ScaleToFit };
         icon.AddToClassList("palette__icon");
         row.Add(icon);
 
