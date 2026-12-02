@@ -1,42 +1,28 @@
 {
     "name": "dev.vecerdi.command_palette",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "displayName": "Command Palette",
-    "description": "Command Palette",
+    "description": "A keyboard-first launcher for the Unity Editor: run commands, find menu entries, settings pages and assets, and convert colours and units.",
     "license": "MIT",
-    "unity": "2021.3",
+    "unity": "6000.7",
     "type": "editor extension",
     "category": "editor extension",
     "keywords": [
         "editor",
         "command palette",
-        "shortcuts"
+        "launcher",
+        "shortcuts",
+        "search"
     ],
     "author": {
         "name": "Teodor Vecerdi",
         "email": "teodor.vecerdi@gmail.com",
         "url": "https://github.com/TeodorVecerdi"
     },
-    "samples": [
-        {
-            "displayName": "Basic Commands",
-            "description": "Example of setting up simple commands that can be executed, such as opening a scene, creating a new folder, and more.",
-            "path": "Samples~/CommandPalette.Basic"
-        },
-        {
-            "displayName": "Math Engine",
-            "description": "Perform math calculations without ever leaving the editor. Based on PowerToys' implementation.",
-            "path": "Samples~/CommandPalette.Math"
-        },
-        {
-            "displayName": "Color Converter",
-            "description": "Easily convert colors between HEX, RGB(A), HSV(A), and HSL(A).",
-            "path": "Samples~/CommandPalette.Colors"
-        }
-    ],
     "dependencies": {},
     "repository": {
-        "url": "https://github.com/TeodorVecerdi/UnityCommandPalette.git",
+        "url": "https://github.com/TeodorVecerdi/Vecerdi.CommandPalette.git",
         "type": "git"
-    }
+    },
+    "documentationUrl": "https://github.com/TeodorVecerdi/Vecerdi.CommandPalette#readme"
 }

@@ -1,0 +1,337 @@
+/*
+ * The palette window (#680): docs/tasks/00680/sketches/palette.html, in the colours of the Unity 7 editor skin
+ * (sampled from 7000.0.0a23): near-black chrome, dark panels, one solid blue for what is selected.
+ */
+
+.palette {
+    --palette-row-height: 30px;
+
+    flex-grow: 1;
+    background-color: rgb(40, 40, 40);
+}
+
+/* Row density, from Preferences > Command Palette. */
+.palette--compact {
+    --palette-row-height: 24px;
+}
+
+.palette--comfortable {
+    --palette-row-height: 38px;
+}
+
+/* Where the compositor doesn't round and outline the window (see WindowChrome), the window draws its own edge. */
+.palette--square {
+    border-width: 1px;
+    border-color: rgb(20, 20, 20);
+}
+
+/* ------------------------------------------------------------------ head */
+
+.palette__head {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 46px;
+    padding: 0 14px;
+    border-bottom-width: 1px;
+    border-color: rgb(28, 28, 28);
+}
+
+.palette__crumb {
+    display: none;
+    flex-shrink: 0;
+    margin: 0 10px 0 0;
+    padding: 4px 9px;
+    font-size: 12px;
+    color: rgb(255, 255, 255);
+    background-color: rgb(14, 84, 138);
+    border-radius: 6px;
+}
+
+.palette__crumb--shown {
+    display: flex;
+}
+
+.palette__field {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin: 0;
+}
+
+.palette__field > .unity-base-text-field__input {
+    padding: 0;
+    font-size: 15px;
+    color: rgb(230, 230, 230);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.palette__field .unity-text-element--placeholder {
+    color: rgb(110, 110, 110);
+}
+
+/* ------------------------------------------------------------------ list */
+
+.palette__list {
+    flex-grow: 1;
+    flex-shrink: 1;
+    max-height: 372px;
+}
+
+.palette__list .unity-scroll-view__content-container {
+    padding: 4px 8px 8px 8px;
+}
+
+.palette__section {
+    margin: 8px 0 3px 8px;
+    padding: 0;
+    font-size: 10px;
+    color: rgb(140, 140, 140);
+}
+
+.palette__empty {
+    padding: 22px;
+    color: rgb(140, 140, 140);
+    -unity-text-align: middle-center;
+}
+
+.palette__row {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: var(--palette-row-height);
+    padding: 0 8px;
+    border-radius: 6px;
+}
+
+.palette__row:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.palette__row.palette--selected {
+    background-color: rgb(14, 84, 138);
+}
+
+.palette__row Label {
+    margin: 0;
+    padding: 0;
+}
+
+.palette__icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-right: 9px;
+}
+
+.palette__title {
+    flex-direction: row;
+    flex-shrink: 0;
+    max-width: 60%;
+    overflow: hidden;
+}
+
+.palette__text {
+    color: rgb(220, 220, 220);
+}
+
+.palette__match {
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+    border-bottom-width: 1px;
+    border-color: rgb(70, 150, 230);
+}
+
+.palette--selected .palette__text {
+    color: rgb(255, 255, 255);
+}
+
+.palette--selected .palette__match {
+    border-color: rgba(255, 255, 255, 0.75);
+}
+
+.palette__row .palette__subtitle {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-left: 9px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: rgb(140, 140, 140);
+}
+
+.palette--selected .palette__subtitle {
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.palette__row .palette__short,
+.palette__row .palette__key,
+.palette__foot .palette__key {
+    flex-shrink: 0;
+    margin: 0 0 0 4px;
+    padding: 2px 6px;
+    font-size: 10px;
+    color: rgb(200, 200, 200);
+    background-color: rgb(62, 62, 62);
+    border-radius: 4px;
+}
+
+.palette--selected .palette__short,
+.palette--selected .palette__key {
+    color: rgb(255, 255, 255);
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.palette__row .palette__chevron {
+    flex-shrink: 0;
+    margin-left: 6px;
+    color: rgb(140, 140, 140);
+}
+
+.palette--selected .palette__chevron {
+    color: rgba(255, 255, 255, 0.75);
+}
+
+/* ------------------------------------------------------------------ value cards */
+
+.palette__card {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin: 2px 0 4px 0;
+    background-color: rgb(50, 50, 50);
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 8px;
+}
+
+.palette__card.palette--selected {
+    border-color: rgb(14, 84, 138);
+}
+
+.palette__card-half {
+    flex-grow: 1;
+    flex-basis: 0;
+    align-items: center;
+    padding: 16px 10px 12px 10px;
+}
+
+.palette__card-big {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: rgb(255, 255, 255);
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.palette__card-arrow {
+    flex-shrink: 0;
+    font-size: 16px;
+    color: rgb(140, 140, 140);
+}
+
+.palette__card-tag {
+    margin-top: 9px;
+    padding: 2px 7px;
+    font-size: 10px;
+    color: rgb(200, 200, 200);
+    background-color: rgb(68, 68, 68);
+    border-radius: 8px;
+}
+
+.palette__swatch {
+    width: 72px;
+    height: 34px;
+    border-width: 2px;
+    border-color: rgb(230, 230, 230);
+    border-radius: 6px;
+}
+
+/* ------------------------------------------------------------------ foot and actions */
+
+.palette__foot {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 30px;
+    padding: 0 12px;
+    font-size: 11px;
+    color: rgb(140, 140, 140);
+    background-color: rgb(28, 28, 28);
+}
+
+.palette__foot Label {
+    margin: 0;
+    padding: 0;
+}
+
+.palette__spacer {
+    flex-grow: 1;
+}
+
+.palette__foot .palette__primary {
+    color: rgb(200, 200, 200);
+}
+
+.palette__foot .palette__more {
+    margin-left: 14px;
+}
+
+.palette__actions {
+    display: none;
+    position: absolute;
+    right: 8px;
+    bottom: 36px;
+    width: 260px;
+    padding: 4px;
+    background-color: rgb(50, 50, 50);
+    border-width: 1px;
+    border-color: rgb(20, 20, 20);
+    border-radius: 8px;
+}
+
+.palette__actions--open {
+    display: flex;
+}
+
+.palette__action {
+    height: 26px;
+    color: rgb(220, 220, 220);
+}
+
+.palette__action.palette--selected {
+    color: rgb(255, 255, 255);
+}
+
+/* ------------------------------------------------------------------ scrollbar */
+
+.palette__list .unity-scroller--vertical {
+    width: 8px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.palette__list .unity-scroller--vertical > .unity-scroller__low-button,
+.palette__list .unity-scroller--vertical > .unity-scroller__high-button {
+    display: none;
+}
+
+.palette__list .unity-scroller--vertical > .unity-scroller__slider {
+    margin: 4px 0;
+}
+
+.palette__list .unity-scroller--vertical .unity-base-slider__tracker {
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.palette__list .unity-scroller--vertical .unity-base-slider__dragger {
+    left: 2px;
+    width: 4px;
+    border-width: 0;
+    border-radius: 2px;
+    background-color: rgb(84, 84, 84);
+}
+
+.palette__list .unity-scroller--vertical .unity-base-slider__dragger:hover {
+    background-color: rgb(110, 110, 110);
+}
