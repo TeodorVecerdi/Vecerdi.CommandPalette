@@ -53,7 +53,7 @@ other forms.
 | `90 frames in ms`, `16.667ms`, `60fps` | milliseconds, frames, frames per second |
 | `10s * 60fps`, `4 * 01:30`, `01:30 at 24 fps` | 600 frames, 360 s, 2160 frames |
 | `1rem + 4px`, `1rem + 4px in px` | 1.25rem, 20px |
-| `100 MB / 10 s` | 10 MB/s |
+| `100 MB / 10 s`, `10000.5kb / 20s in MB/s` | 10 MB/s, 0.500025 MB/s |
 | `20% of 150`, `150 + 20%` | 30, 180 |
 | `90deg`, `0.5 turn` | radians, degrees |
 | `512 MB in GiB` | sizes in decimal and binary multiples |

@@ -137,7 +137,7 @@ public sealed class QuantityProvider : IPaletteValueProvider {
         // frames; else a lone value's usual counterpart (16px in rem); else the unit the arithmetic came out in.
         QuantityUnit? to = null;
         if (target is not null) {
-            if (!m_Units.TryGetValue(target, out to)) return null;
+            if (!m_Units.TryGetValue(target, out to)) return InComposedUnit(query, value, target);
         } else if (hasRate && value.Measure == Measure.OfTime) {
             to = m_Frames;
         } else if (hasRate && value.Measure == Measure.OfFrames) {
@@ -182,6 +182,36 @@ public sealed class QuantityProvider : IPaletteValueProvider {
 
         var result = inBase / to.Factor();
         return double.IsNaN(result) || double.IsInfinity(result) ? null : result;
+    }
+
+    /// <summary>
+    /// The answer in a unit made of several, written with <c>/</c> and <c>*</c> and no spaces: <c>MB/s</c>,
+    /// <c>px/s</c>, <c>px*px</c>. Everything after the first <c>/</c> divides.
+    /// </summary>
+    private PaletteValue? InComposedUnit(string query, Quantity value, string target) {
+        var units = new List<(QuantityUnit Unit, int Exponent)>();
+        var exponent = 1;
+        var start = 0;
+        for (var i = 0; i <= target.Length; i++) {
+            if (i < target.Length && target[i] is not ('/' or '*' or '·')) continue;
+            if (!m_Units.TryGetValue(target[start..i], out var unit)) return null;
+
+            // The same unit twice is that unit squared ("px*px").
+            var same = units.FindIndex(term => term.Unit == unit);
+            if (same < 0) units.Add((unit, exponent));
+            else units[same] = (unit, units[same].Exponent + exponent);
+
+            if (i < target.Length && target[i] == '/') exponent = -1;
+            start = i + 1;
+        }
+
+        units.RemoveAll(term => term.Exponent == 0);
+        var wanted = new Quantity(1.0, units);
+        if (units.Count == 0 || wanted.Measure != value.Measure) return null;
+
+        // A quantity of one in the wanted units, in base units, is how many base units one of them is.
+        var answer = new Quantity(value.BaseValue, units);
+        return new PaletteValue(Section, query, "Expression", $"{Format(answer.Value)} {wanted.Symbol}", "Result") { Forms = [("number", Format(answer.Value))] };
     }
 
     /// <summary>The copy rows under a quantity: the bare number, and the same quantity in the other units of its measure.</summary>

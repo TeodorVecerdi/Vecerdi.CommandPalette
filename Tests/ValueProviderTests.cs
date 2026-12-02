@@ -89,6 +89,21 @@ public sealed class ValueProviderTests {
         Assert.That(value.AnswerLabel, Is.EqualTo("Result"));
     }
 
+    [TestCase("10000.5kb / 20s in MB/s", "0.500025 MB/s")]
+    [TestCase("1920px / 2s in rem/s", "60 rem/s")]
+    [TestCase("120 MB / 1 min in kB/s", "2000 kB/s")]
+    [TestCase("4px * 4px in rem*rem", "0.0625 rem²")]
+    public void AComposedUnit_CanBeAskedFor(string query, string expected) {
+        Assert.That(Evaluate(query)!.Answer, Is.EqualTo(expected));
+    }
+
+    [TestCase("10 MB / 20s in MB/px")]
+    [TestCase("10 MB / 20s in MB/parsec")]
+    [TestCase("10 MB in MB/s")]
+    public void AComposedUnitThatDoesntFit_IsRefused(string query) {
+        Assert.That(Evaluate(query), Is.Null);
+    }
+
     [Test]
     public void ALoneUnitAtTheEnd_AppliesToTheWholeExpression() {
         // Not 1920 divided by 16 pixels.
