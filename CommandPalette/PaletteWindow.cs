@@ -61,6 +61,9 @@ public sealed class PaletteWindow : EditorWindow {
     private float m_ContentHeight;
     private float m_ListMinHeight;
 
+    // Not kept across a script reload, unlike the window: its content is gone by then.
+    [NonSerialized] private bool m_Built;
+
     private Label m_Crumb = null!;
     private TextField m_Field = null!;
     private ScrollView m_List = null!;
@@ -77,8 +80,12 @@ public sealed class PaletteWindow : EditorWindow {
 
         var window = CreateInstance<PaletteWindow>();
         window.titleContent = new GUIContent("Command Palette");
-        // CreateGUI sets the real height before the first frame.
         window.position = PlaceInMainWindow(HeadHeight + ListMaxHeight + FootHeight);
+        // The window gets its content, and with it its real height, before it is shown. Sized afterwards, it is drawn
+        // once at the height above and then jumps, and Unity 7 reports that frame as an error (the panel no longer
+        // covers the window's viewport). Unity 7 also calls CreateGUI from inside ShowPopup, while the window has a
+        // host view without a window: assigning the position there throws.
+        window.Build();
         window.ShowPopup();
         window.Focus();
     }
@@ -89,7 +96,14 @@ public sealed class PaletteWindow : EditorWindow {
         return new Rect(main.x + 0.5f * (main.width - Width), main.y + TopOffset, Width, height);
     }
 
-    private void CreateGUI() {
+    // Unity's entry point. A palette that Open made has its content already; one that Unity brings back itself (after
+    // a script reload) gets it here.
+    private void CreateGUI() => Build();
+
+    private void Build() {
+        if (m_Built) return;
+        m_Built = true;
+
         m_Search = Palette.CreateSearch();
 
         if (s_StyleSheet == null) s_StyleSheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(AssetDatabase.GUIDToAssetPath(StyleSheetGuid));
@@ -160,6 +174,8 @@ public sealed class PaletteWindow : EditorWindow {
         m_Field.RegisterCallback<FocusOutEvent>(_ => FocusFieldSoon());
 
         Rebuild();
+
+        // Runs once the window is shown: the caret and the window's corners need a window to exist.
         m_Field.schedule.Execute(() => {
             m_Field.Focus();
             rootVisualElement.EnableInClassList("palette--square", !WindowChrome.Round(this, new Color32(20, 20, 20, 255)));
