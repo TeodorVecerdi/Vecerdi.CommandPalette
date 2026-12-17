@@ -46,17 +46,6 @@ internal static class BuiltInCommands {
 
     [Command(ShortName = "RC", Description = "Triggers a recompilation of all scripts.", Icon = "d_cs Script Icon", Priority = 50.0f)]
     private static void RecompileCode() {
-        // In MSBuild compilation mode (-enable-msbuild) on Unity 6000.7 the public request still runs Bee, which
-        // compiles nothing there and empties Library/ScriptAssemblies. That mode has an internal entry point.
-        var usesMSBuild = typeof(CompilationPipeline).GetMethod("IsUsingMSBuild", StaticMembers, null, Type.EmptyTypes, null)?.Invoke(null, null) is true;
-        var requestMSBuildCompilation = typeof(CompilationPipeline).Assembly
-            .GetType("UnityEditor.Scripting.ScriptCompilation.MsBuild.MsBuildCompilationInterface")
-            ?.GetMethod("RequestMsBuildScriptCompilation", StaticMembers, null, [typeof(bool), typeof(string)], null);
-        if (usesMSBuild && requestMSBuildCompilation is not null) {
-            requestMSBuildCompilation.Invoke(null, [false, "Command Palette: Recompile Code"]);
-            return;
-        }
-
         CompilationPipeline.RequestScriptCompilation();
     }
 

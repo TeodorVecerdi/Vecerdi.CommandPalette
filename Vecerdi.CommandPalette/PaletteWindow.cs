@@ -274,7 +274,8 @@ public sealed class PaletteWindow : EditorWindow {
         row.AddToClassList("palette__row");
 
         // Every row gets an icon, so the titles line up and none looks unfinished.
-        var icon = new Image { image = item.Icon.GetTexture() ?? s_FallbackIcon.GetTexture(), scaleMode = ScaleMode.ScaleToFit };
+        var texture = item.Icon.GetTexture();
+        var icon = new Image { image = texture != null ? texture : s_FallbackIcon.GetTexture(), scaleMode = ScaleMode.ScaleToFit };
         icon.AddToClassList("palette__icon");
         row.Add(icon);
 
