@@ -1,0 +1,13 @@
+<Project Sdk="Unity.Test.Sdk">
+    <PropertyGroup>
+        <AssemblyName>Vecerdi.CommandPalette</AssemblyName>
+        <UnityPlatformInclude>Editor</UnityPlatformInclude>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <UpmProjectReference Include="UnityEditor.TestRunner.gen.csproj" />
+        <UpmProjectReference Include="UnityEditor.UI.gen.csproj" />
+        <UpmProjectReference Include="UnityEngine.TestRunner.gen.csproj" />
+        <UpmProjectReference Include="UnityEngine.UI.gen.csproj" />
+    </ItemGroup>
+</Project>
