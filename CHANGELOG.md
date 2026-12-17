@@ -11,3 +11,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Requires Unity 7, compiling with MSBuild (its default).** The assembly definitions are replaced by hand-written
   `Unity.Sdk` projects, one per assembly, each in a folder named after its assembly
   (`Vecerdi.CommandPalette/Vecerdi.CommandPalette.csproj`). Unity 6 is no longer supported.
+- Assembly definitions can reference the package's assemblies, and scripts outside any assembly definition see them, as before
+  the move to hand-written projects: the package's `Package.Build.targets` points Unity's generated projects at them.
