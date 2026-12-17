@@ -30,6 +30,7 @@ public readonly struct PaletteIcon {
         if (string.IsNullOrEmpty(m_EditorIconName)) return null;
 
         // FindTexture is silent about a name it doesn't know but misses some icons that IconContent finds.
-        return EditorGUIUtility.FindTexture(m_EditorIconName) ?? EditorGUIUtility.IconContent(m_EditorIconName).image;
+        var texture = EditorGUIUtility.FindTexture(m_EditorIconName);
+        return texture != null ? texture : EditorGUIUtility.IconContent(m_EditorIconName).image;
     }
 }

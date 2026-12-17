@@ -320,7 +320,7 @@ internal ref struct QuantityExpression {
     /// into the first of them (rem and px), and, when what is left measures exactly one named thing, that thing's
     /// unit (seconds times frames per second is frames).
     /// </summary>
-    private IReadOnlyList<(QuantityUnit Unit, int Exponent)> Simplify(IEnumerable<(QuantityUnit Unit, int Exponent)> units) {
+    private readonly IReadOnlyList<(QuantityUnit Unit, int Exponent)> Simplify(IEnumerable<(QuantityUnit Unit, int Exponent)> units) {
         var merged = new List<(QuantityUnit Unit, int Exponent)>();
         foreach (var (unit, exponent) in units) {
             var index = merged.FindIndex(term => term.Unit.Measure == unit.Measure);
