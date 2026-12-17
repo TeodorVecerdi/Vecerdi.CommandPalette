@@ -1,4 +1,4 @@
-<Project Sdk="Unity.Test.Sdk">
+<Project Sdk="Unity.Sdk">
     <PropertyGroup>
         <AssemblyName>Vecerdi.CommandPalette</AssemblyName>
         <Nullable>enable</Nullable>
@@ -6,9 +6,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <UpmProjectReference Include="UnityEditor.TestRunner.gen.csproj" />
         <UpmProjectReference Include="UnityEditor.UI.gen.csproj" />
-        <UpmProjectReference Include="UnityEngine.TestRunner.gen.csproj" />
         <UpmProjectReference Include="UnityEngine.UI.gen.csproj" />
     </ItemGroup>
 </Project>
