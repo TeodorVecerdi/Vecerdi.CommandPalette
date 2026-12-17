@@ -1,10 +1,10 @@
 {
     "name": "ai.vecerdi.command-palette",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "displayName": "Command Palette",
     "description": "A keyboard-first launcher for the Unity Editor: run commands, find menu entries, settings pages and assets, and convert colours and units.",
     "license": "MIT",
-    "unity": "6000.7",
+    "unity": "7000.0",
     "type": "editor extension",
     "category": "editor extension",
     "keywords": [

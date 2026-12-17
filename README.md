@@ -15,8 +15,8 @@ Add the package by git URL in the Package Manager:
 https://github.com/TeodorVecerdi/Vecerdi.CommandPalette.git
 ```
 
-It is written against Unity 6.7 and Unity 7 with a current C# compiler (C# 12 or later). It does not compile with the
-C# 9 compiler that Unity 6 ships.
+It needs Unity 7, compiling scripts with MSBuild (its default). The projects are hand-written `Unity.Sdk` projects, not
+assembly definitions, so Unity 6 can't build them. Version 2.0.0 is the last for Unity 6.7.
 
 ## What it finds
 
